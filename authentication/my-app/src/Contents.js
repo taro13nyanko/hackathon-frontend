@@ -1,4 +1,3 @@
-// ログインしていないと見られないコンテンツ
 export const Contents = ({ user }) => {
   return (
     <div>
