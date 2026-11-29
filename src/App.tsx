@@ -928,7 +928,7 @@ function FigureList({
     <section className="panel figures" aria-labelledby="figures-title">
       <div className="panel-head">
         <h2 id="figures-title" className="panel-title">
-          集めたフィギュア（模型のある物だけ）
+          集めたフィギュア<small className="title-note">（模型のある物だけ）</small>
         </h2>
         {!signedOut && !loading && !error && <span className="count-badge">全{rows.length}体</span>}
       </div>
