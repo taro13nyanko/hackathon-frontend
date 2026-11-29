@@ -497,6 +497,15 @@ img.thumb.small { height: 48px; }
 .detail-photo { padding: var(--space-4); }
 .detail-photo .thumb.large { aspect-ratio: 4 / 3; object-fit: contain; background: var(--bg-soft); }
 .detail-info { padding: var(--space-5); }
+/* 「買うと箱庭に増える（写真から模型をつくれます）」のチップは1行に 327px 要る。カードの中が狭いとき（スマホ・タブレットの右の列）は
+   チップを小さくして1行に収める：330px 未満は文字 12px（タグと同じ段）・左右 8px で 279px、285px 未満（幅 320px の端末）はアイコンも外す */
+.detail-info { container-type: inline-size; container-name: detail-info; }
+@container detail-info (max-width: 329px) {
+  .buy-chips .buy-chip { padding-inline: var(--space-2); font-size: var(--fs-xs); }
+}
+@container detail-info (max-width: 284px) {
+  .buy-chips .buy-chip .icon { display: none; }
+}
 .detail-info h1 { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
 .detail-info .price-line { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
 .detail-info h2 { margin: var(--space-4) 0 var(--space-1); }
