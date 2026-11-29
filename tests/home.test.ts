@@ -223,15 +223,20 @@ test("模型をつくれる物：模型がまだで写真がある物だけ。�
 
 test("購入完了の左のカード：模型あり＝仲間入り、写真のみ＝模型づくりのボタン、どちらも無し＝買った商品", () => {
   const withFig = boughtGarden(item("a", { figure: fig, photo_image_id: "img" }));
-  assert.equal(withFig.title, "✨ 箱庭に仲間入り！");
+  assert.equal(withFig.title, "箱庭に仲間入り！");
+  assert.equal(withFig.icon, "sparkles", "見出しの前はきらきらのアイコン（絵文字は文に入れない）");
   assert.equal(withFig.make, false);
   const photoOnly = boughtGarden(item("b", { photo_image_id: "img" }));
-  assert.match(photoOnly.title, /模型をつくると箱庭に並びます/);
+  assert.equal(photoOnly.title, "模型をつくると箱庭に並びます");
+  assert.equal(photoOnly.icon, "sprout");
   assert.equal(photoOnly.make, true);
   assert.match(photoOnly.note, /出品者の箱庭/, "模型は出品者の箱庭にも並ぶと書く");
   const none = boughtGarden(item("c"));
   assert.equal(none.title, "買った商品");
+  assert.equal(none.icon, "");
   assert.equal(none.make, false);
+  // 見出しの文に絵文字を入れない（アイコンは線のアイコン1セットにそろえる）
+  for (const c of [withFig, photoOnly, none]) assert.doesNotMatch(c.title, /\p{Extended_Pictographic}/u);
   assert.match(none.note, /写真が無い/);
 });
 

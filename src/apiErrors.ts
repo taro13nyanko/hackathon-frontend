@@ -99,3 +99,12 @@ export function createItemError(status: number, body: unknown): Error {
   if (status === 429) return new ApiError("出品が続きすぎです。1分ほど待ってから、もう一度お試しください（1分に10件まで）", 429, "too_many");
   return new Error(`出品に失敗しました (HTTP ${status})`);
 }
+
+// ---- 画面に出すエラー文（利用者向け）と、console に出す番号を分ける ----
+// api.ts の文言は「…に失敗しました (HTTP 500)」の形で番号を持つ（調べるときに要るので消さない）。
+// 画面には番号を出さず、番号は console.error にだけ出す。末尾の「(HTTP 3桁)」だけを外し、文の途中の括弧は残す。
+export function splitHttpStatus(message: string): { text: string; status: number | null } {
+  const m = /\s*\(HTTP (\d{3})\)\s*$/.exec(message);
+  if (!m) return { text: message, status: null };
+  return { text: message.slice(0, m.index), status: Number(m[1]) };
+}

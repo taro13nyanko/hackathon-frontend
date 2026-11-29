@@ -160,16 +160,19 @@ export function countAfterBuy(entries: Pick<GardenEntry, "id">[], item: Pick<Ite
 }
 
 // 購入完了の左のカード。模型があれば「箱庭に仲間入り！」、写真があれば模型づくりへのボタン（make）、
-// どちらも無ければ買った商品だけ。模型は商品に1つで、つくると出品者の箱庭（売った物）にも並ぶ
-export function boughtGarden(item: Pick<Item, "figure" | "photo_image_id">): { title: string; note: string; make: boolean } {
-  if (item.figure) return { title: "✨ 箱庭に仲間入り！", note: "模型がホームの箱庭に並びます。", make: false };
+// どちらも無ければ買った商品だけ。模型は商品に1つで、つくると出品者の箱庭（売った物）にも並ぶ。
+// icon は見出しの前に出す線のアイコンの種類（絵文字は使わない。App.tsx が lucide のアイコンに直す）
+export type BoughtIcon = "sparkles" | "sprout" | "";
+export function boughtGarden(item: Pick<Item, "figure" | "photo_image_id">): { title: string; icon: BoughtIcon; note: string; make: boolean } {
+  if (item.figure) return { title: "箱庭に仲間入り！", icon: "sparkles", note: "模型がホームの箱庭に並びます。", make: false };
   if (item.photo_image_id)
     return {
-      title: "🌱 模型をつくると箱庭に並びます",
+      title: "模型をつくると箱庭に並びます",
+      icon: "sprout",
       note: "この商品はまだ模型がありません。写真から模型をつくって保存すると、あなたの箱庭（買った物）と出品者の箱庭（売った物）の両方に並びます。",
       make: true,
     };
-  return { title: "買った商品", note: "この商品は写真が無いので、模型はつくれません（箱庭には並びませんが、マイページの「購入した商品」には入っています）。", make: false };
+  return { title: "買った商品", icon: "", note: "この商品は写真が無いので、模型はつくれません（箱庭には並びませんが、マイページの「購入した商品」には入っています）。", make: false };
 }
 
 // 詳細ページのおすすめ帯の補足。「この商品に近い」（similar）と、箱庭・購入履歴からの理由、
