@@ -61,6 +61,27 @@ import {
 } from "./voice";
 import { PRELOAD_RELOAD_KEY, bundleName, canReloadAfterPreloadError, isNewVersion, shouldCheck } from "./version";
 import ErrorBoundary from "./ErrorBoundary";
+import { ErrText, LoadError, OkText } from "./Feedback";
+import { Icon, TAB_ICON_SIZE } from "./Icon";
+import {
+  Camera,
+  Check,
+  Gift,
+  Hand,
+  House,
+  ImagePlus,
+  Lightbulb,
+  MessageCircle,
+  Mic,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Sprout,
+  Square,
+  User,
+} from "lucide-react";
 import type { GardenHandle } from "./Garden3D";
 import {
   SKY_COLORS,
@@ -260,7 +281,7 @@ export default function App() {
     if (viewKind === "list" || viewKind === "bought" || allItems === null) loadAll();
   }, [authStatus, myId, viewKind]);
 
-  // メッセージの未読の合計（ヘッダーの 💬 と下部タブのバッジ）。メッセージ画面の外では UNREAD_POLL_MS ごとに読み直し、
+  // メッセージの未読の合計（ヘッダーのメッセージと下部タブのバッジ）。メッセージ画面の外では UNREAD_POLL_MS ごとに読み直し、
   // メッセージ画面の中では一覧の読み直し（と会話を開いて既読にしたとき）の数を Messages から受け取る（二重に読まない）。
   // 読めないとき（既読の表が無いなど）は黙って前の数のまま（バッジが出ないだけで、メッセージは使える）
   // 数は「誰の数か」と組で持つ（ログアウト・別の人でログインしたときに、前の人の数を出さない）
@@ -403,7 +424,7 @@ export default function App() {
     () => (recsReady && boughtId ? recommend({ ...recBase, excludeIds: [boughtId] }, 3) : []),
     [recsReady, recBase, boughtId],
   );
-  const recRail = { loading: !recsReady && !itemsError, error: itemsError };
+  const recRail: RailState = { loading: !recsReady && !itemsError, error: itemsError, onRetry: loadAll };
   const patchAll = (id: string, s: LikeState) => setAllItems((list) => (list ? patchLike(list, id, s) : list));
 
   // タブを開く（ログインが要るタブは、ログインしていなければ入口の画面へ。押したタブはログイン後に開く）
@@ -472,13 +493,15 @@ export default function App() {
               onClick={() => go({ kind: "inbox" })}
               aria-label={unreadBadge(unread) ? `メッセージ（${unreadLabel(unread)}）` : undefined}
             >
-              💬 メッセージ
+              <Icon as={MessageCircle} />
+              メッセージ
               <UnreadBadge n={unread} />
             </button>
           )}
           {state.status === "ready" && view.kind !== "sell" && (
             <button className="primary header-only" onClick={() => go({ kind: "sell" })}>
-              ＋ 出品する
+              <Icon as={Plus} />
+              出品する
             </button>
           )}
           {state.status === "signedOut" && (
@@ -502,9 +525,9 @@ export default function App() {
       )}
 
       <main className={view.kind === "list" ? "wide" : ""}>
-        {authError && <p className="err">{authError}</p>}
-        {notice && <p className="ok">{notice}</p>}
-        {voiceError && <p className="err">{voiceError}</p>}
+        {authError && <ErrText msg={authError} />}
+        {notice && <OkText msg={notice} />}
+        {voiceError && <ErrText msg={voiceError} />}
         {hint && (
           <p className="toast" role="status">
             {hint}
@@ -679,21 +702,10 @@ function TimeToggle({ time, onChange }: { time: TimeOfDay; onChange: (t: TimeOfD
   );
 }
 
-// ---- 下部タブの線のアイコン（絵文字は端末で見た目が変わるので SVG で描く） ----
+// ---- 下部タブのアイコン（ヘッダー・本文と同じ lucide の線のアイコン。線の太さもそろえる） ----
+const TAB_ICONS = { home: House, search: Search, sell: Plus, messages: MessageCircle, mypage: User } as const;
 function TabIcon({ tab }: { tab: TabKey }) {
-  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  switch (tab) {
-    case "home":
-      return (<svg {...common}><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-5h4v5" /></svg>);
-    case "search":
-      return (<svg {...common}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>);
-    case "sell":
-      return (<svg {...common} strokeWidth={2.6}><path d="M12 6v12M6 12h12" /></svg>);
-    case "messages":
-      return (<svg {...common}><path d="M4 5h16v11H9l-5 4z" /></svg>);
-    case "mypage":
-      return (<svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>);
-  }
+  return <Icon as={TAB_ICONS[tab]} size={TAB_ICON_SIZE} solo />;
 }
 
 // ---- 下部タブ（スマホだけ表示）：ホーム／さがす／出品（中央・赤）／メッセージ／マイページ ----
@@ -732,7 +744,7 @@ function UnreadBadge({ n }: { n: number }) {
 }
 
 // ---- ホーム（A-1）：左に箱庭、右にレベルと集めたフィギュア、下にあなたへのおすすめ ----
-type RailState = { loading: boolean; error: string };
+type RailState = { loading: boolean; error: string; onRetry?: () => void }; // onRetry：商品一覧を読み直す（App の loadAll）
 
 function Home({
   garden,
@@ -791,10 +803,7 @@ function Home({
             <p className="garden-msg muted">箱庭を読み込み中…</p>
           ) : garden.error ? (
             <div className="garden-msg">
-              <p className="err">{garden.error}</p>
-              <button className="ghost small" onClick={garden.reload}>
-                もう一度読み込む
-              </button>
+              <LoadError msg={garden.error} onRetry={garden.reload} />
             </div>
           ) : signedOut ? (
             <div className="garden-msg">
@@ -805,7 +814,7 @@ function Home({
             </div>
           ) : entries.length === 0 ? (
             <p className="garden-msg">
-              まだ模型がありません。写真つきの商品を開いて「✨ 写真から3D模型をつくる」→「この模型を保存して箱庭に飾る」と、ここに並びます。
+              まだ模型がありません。写真つきの商品を開いて「写真から3D模型をつくる」→「この模型を保存して箱庭に飾る」と、ここに並びます。
             </p>
           ) : (
             <ErrorBoundary fallback={<p className="garden-msg muted">箱庭を表示できませんでした</p>}>
@@ -830,10 +839,11 @@ function Home({
         )}
         {toMake && (
           <button className="make-chip" onClick={onGarden}>
-            ✨ {toMake}
+            <Icon as={Sparkles} />
+            {toMake}
           </button>
         )}
-        {garden.layoutMsg && <p className={garden.layoutMsg.endsWith("しました") ? "ok" : "err"}>{garden.layoutMsg}</p>}
+        {garden.layoutMsg && (garden.layoutMsg.endsWith("しました") ? <OkText msg={garden.layoutMsg} /> : <ErrText msg={garden.layoutMsg} />)}
       </section>
 
       <div className="home-side">
@@ -918,7 +928,7 @@ function FigureList({
     <section className="panel figures" aria-labelledby="figures-title">
       <div className="panel-head">
         <h2 id="figures-title" className="panel-title">
-          集めたフィギュア（模型のある物だけ）
+          集めたフィギュア<small className="title-note">（模型のある物だけ）</small>
         </h2>
         {!signedOut && !loading && !error && <span className="count-badge">全{rows.length}体</span>}
       </div>
@@ -927,7 +937,7 @@ function FigureList({
       ) : loading ? (
         <p className="muted">読み込み中…</p>
       ) : error ? (
-        <p className="err">読み込めませんでした</p>
+        <ErrText msg="読み込めませんでした" />
       ) : rows.length === 0 ? (
         <p className="muted">まだフィギュアはありません。売った物・買った物の模型をつくると増えます。</p>
       ) : (
@@ -998,8 +1008,11 @@ function RecRail({
   showReason = true,
   limit = 0,
   note,
+  onRetry,
+  icon,
 }: {
   title: string;
+  icon?: ReactNode; // 見出しの前のアイコン（「つぎはこれ」の電球）
   sub?: string;
   note?: ReactNode; // 列の下に添える一言（ホームの「おすすめは開くたびに並びが変わります」）
   recs: Rec[];
@@ -1017,12 +1030,15 @@ function RecRail({
   return (
     <section className={`recs ${small ? "recs-small" : ""}`} aria-label={title}>
       <div className="panel-head">
-        <h2 className="panel-title">{title}</h2>
+        <h2 className="panel-title">
+          {icon}
+          {title}
+        </h2>
         {action}
       </div>
       {sub && <p className="muted rec-sub">{sub}</p>}
       {error ? (
-        <p className="err">{error}</p>
+        onRetry ? <LoadError msg={error} onRetry={onRetry} /> : <ErrText msg={error} />
       ) : loading ? (
         <p className="muted">読み込み中…</p>
       ) : recs.length === 0 ? (
@@ -1126,7 +1142,10 @@ function Welcome({
           <p className="welcome-hello">フリマへようこそ</p>
           {needsProfile ? (
             <>
-              <p className="welcome-done">✓ {email || "Google アカウント"} でログインしました</p>
+              <p className="welcome-done">
+                <Icon as={Check} />
+                {email || "Google アカウント"} でログインしました
+              </p>
               <button type="button" className="ghost small" onClick={onLogout}>
                 別のアカウントでログインし直す
               </button>
@@ -1172,7 +1191,7 @@ function Welcome({
                   <span>アバター: {name.trim() ? initialOf(name) : "（表示名の最初の1文字）"}</span>
                 </span>
               </div>
-              {error && <p className="err">{error}</p>}
+              {error && <ErrText msg={error} />}
               <button className="primary big-btn" disabled={!needsProfile || busy || !name.trim()}>
                 {busy ? "登録中…" : "登録してはじめる"}
               </button>
@@ -1276,7 +1295,7 @@ function ItemList({
         </div>
       )}
 
-      {error && <p className="err">{error}</p>}
+      {error && <LoadError msg={error} onRetry={() => load(search.q, search.range)} />}
       {items === null && !error && <p className="muted">読み込み中…</p>}
       {items?.length === 0 && (
         <>
@@ -1503,7 +1522,18 @@ function VoiceSearchButton({ onResult, onError }: { onResult: (r: VoiceSearchRes
       aria-label={phase === "rec" ? "録音を止めて検索" : phase === "wait" ? "マイクの準備を取り消す" : "声で探す"}
       title={phase === "rec" ? "もう一度押すと止めて検索します（最長15秒）" : phase === "wait" ? "押すと取り消します" : "声で探す（例：3000円以下の電卓）"}
     >
-      {phase === "rec" ? "■ 止める" : phase === "send" ? "聞き取り中…" : phase === "wait" ? "準備中…（押すと取消）" : "🎤"}
+      {phase === "rec" ? (
+        <>
+          <Icon as={Square} />
+          止める
+        </>
+      ) : phase === "send" ? (
+        "聞き取り中…"
+      ) : phase === "wait" ? (
+        "準備中…（押すと取消）"
+      ) : (
+        <Icon as={Mic} solo />
+      )}
     </button>
   );
 }
@@ -1647,16 +1677,41 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
       {/* PC は3カラム（写真／商品情報／模型プレビュー）＋下に横幅いっぱいの「出品する」。スマホは縦1列 */}
       <form className="sell" onSubmit={onSubmit}>
         <div className="panel sell-col sell-photo">
-          <h2 className="panel-title">📷 写真</h2>
+          <h2 className="panel-title">
+            <Icon as={Camera} />
+            写真
+          </h2>
           <label className="photo-box">
-            {photo ? <img src={photo.preview} alt="選んだ写真" /> : <span>{photoBusy ? "写真を準備中…" : "＋ 写真を追加"}</span>}
-            <input type="file" accept="image/*" onChange={(e) => onPhoto(e.target.files?.[0])} disabled={photoBusy || busy} hidden />
+            {photo ? (
+              <img src={photo.preview} alt="選んだ写真" />
+            ) : (
+              <span>
+                {photoBusy ? (
+                  "写真を準備中…"
+                ) : (
+                  <>
+                    <Icon as={ImagePlus} />
+                    写真を追加
+                  </>
+                )}
+              </span>
+            )}
+            {/* hidden にしない（Tab で止まり、Enter・Space で写真を選べるように）。見た目だけ隠し、枠は .photo-box に出す */}
+            <input
+              type="file"
+              accept="image/*"
+              className="visually-hidden"
+              aria-label={photo ? "写真を選び直す" : "写真を追加"}
+              onChange={(e) => onPhoto(e.target.files?.[0])}
+              disabled={photoBusy || busy}
+            />
           </label>
           <div className="photo-actions">
             {photo && (
               <label className={`outline small file-btn ${photoBusy || busy ? "disabled" : ""}`}>
-                📷 写真を変更
-                <input type="file" accept="image/*" onChange={(e) => onPhoto(e.target.files?.[0])} disabled={photoBusy || busy} hidden />
+                <Icon as={Camera} />
+                写真を変更
+                <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => onPhoto(e.target.files?.[0])} disabled={photoBusy || busy} />
               </label>
             )}
             {photo && !photoBusy && (
@@ -1666,11 +1721,14 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
             )}
           </div>
           {photoBusy && photo && <small className="muted">写真を準備中…</small>}
-          {photoError && <p className="err">{photoError}</p>}
+          {photoError && <ErrText msg={photoError} />}
         </div>
 
         <div className="panel sell-col sell-info">
-          <h2 className="panel-title">✏️ 商品情報を入力</h2>
+          <h2 className="panel-title">
+            <Icon as={Pencil} />
+            商品情報を入力
+          </h2>
           <label>
             <span className="field-name">
               商品名 <small>（{title.length}/{r.titleMax}）</small>
@@ -1679,7 +1737,14 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
           </label>
           <div className="ai">
             <button type="button" className="primary ai-btn" onClick={onDraft} disabled={drafting || busy}>
-              {drafting ? "Gemini が作成中…" : "✨ AIで説明文を作る"}
+              {drafting ? (
+                "Gemini が作成中…"
+              ) : (
+                <>
+                  <Icon as={Sparkles} />
+                  AIで説明文を作る
+                </>
+              )}
             </button>
             {before !== null && !drafting && (
               <button type="button" className="link" onClick={() => { setDescription(before); setBefore(null); }}>
@@ -1687,7 +1752,7 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
               </button>
             )}
             <small className="muted">商品名と説明欄のメモだけをもとに書きます。内容を確かめて直してから出品してください。</small>
-            {aiError && <p className="err">{aiError}</p>}
+            {aiError && <ErrText msg={aiError} />}
           </div>
           <label>
             <span className="field-name">
@@ -1721,7 +1786,10 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
         </div>
 
         <div className="panel sell-col sell-model">
-          <h2 className="panel-title">✨ 模型プレビュー</h2>
+          <h2 className="panel-title">
+            <Icon as={Sparkles} />
+            模型プレビュー
+          </h2>
           {figure ? (
             <figure className="figure-card">
               <ErrorBoundary fallback={<p className="muted">この模型は表示できませんでした</p>}>
@@ -1742,19 +1810,35 @@ function SellForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel
           <span className="buy-chip">買われたら箱庭に並びます</span>
           <div className="figure-actions">
             <button type="button" className="outline" onClick={onPreview} disabled={!photo || making || busy || photoBusy}>
-              {making ? "AI が写真をよく見て模型をつくっています…（1分ほど）" : figure ? "もう一度つくる" : "✨ 模型をプレビュー"}
+              {making ? (
+                "AI が写真をよく見て模型をつくっています…（1分ほど）"
+              ) : figure ? (
+                "もう一度つくる"
+              ) : (
+                <>
+                  <Icon as={Sparkles} />
+                  模型をプレビュー
+                </>
+              )}
             </button>
           </div>
           {!photo && <small className="muted">写真を追加すると、模型をつくれます</small>}
           {figure && <small className="muted">出品すると、この模型も保存されて箱庭に並びます</small>}
-          {figError && <p className="err">{figError}</p>}
+          {figError && <ErrText msg={figError} />}
         </div>
 
         <div className="sell-submit">
-          {error && <p className="err">{error}</p>}
+          {error && <ErrText msg={error} />}
           <button className="primary sell-go" disabled={busy || photoBusy || making}>
             {/* 送る金額をボタンに出す（入れた金額と違えば、押す前に気づけるように） */}
-            {busy ? "AI が出品内容を確認中…" : sellPrice !== null ? `➤ ${yen(sellPrice)}で出品する` : "➤ 出品する"}
+            {busy ? (
+              "AI が出品内容を確認中…"
+            ) : (
+              <>
+                <Icon as={Send} />
+                {sellPrice !== null ? `${yen(sellPrice)}で出品する` : "出品する"}
+              </>
+            )}
           </button>
           <button type="button" className="link" onClick={onCancel}>
             やめる
@@ -1796,6 +1880,7 @@ function ItemDetail({
 }) {
   const [item, setItem] = useState<Item | null>(null);
   const [error, setError] = useState("");
+  const [loadN, setLoadN] = useState(0); // 「もう一度読み込む」で増やす（読み込みをやり直す）
   const [likeMsg, setLikeMsg] = useState("");
   const { state, login } = useAuth();
 
@@ -1814,7 +1899,11 @@ function ItemDetail({
     return () => {
       stale = true;
     };
-  }, [id, authStatus]);
+  }, [id, authStatus, loadN]);
+  const retry = () => {
+    setError("");
+    setLoadN((n) => n + 1);
+  };
 
   // 「模型をつくる」から来たときは、読み込めたら模型づくりの所を見せる
   const figPanel = useRef<HTMLDivElement>(null);
@@ -1838,7 +1927,7 @@ function ItemDetail({
       <button className="ghost back" onClick={onBack}>
         {backLabel}
       </button>
-      {error && <p className="err">{error}</p>}
+      {error && (item ? <ErrText msg={error} /> : <LoadError msg={error} onRetry={retry} />)}
       {!item && !error && <p className="muted">読み込み中…</p>}
       {item && (
         <article className="detail">
@@ -1877,8 +1966,18 @@ function ItemDetail({
               </p>
               {(chip || evolve) && (
                 <p className="buy-chips">
-                  {chip && <span className="buy-chip">✨ {chip}</span>}
-                  {evolve && <span className="buy-chip evolve">✨ {evolve}</span>}
+                  {chip && (
+                    <span className="buy-chip">
+                      <Icon as={Sparkles} />
+                      {chip}
+                    </span>
+                  )}
+                  {evolve && (
+                    <span className="buy-chip evolve">
+                      <Icon as={Sparkles} />
+                      {evolve}
+                    </span>
+                  )}
                 </p>
               )}
               <h2>商品説明</h2>
@@ -1903,7 +2002,7 @@ function ItemDetail({
                   ) : null}
                 </div>
                 {!hidden && state.status === "ready" && item.seller && item.seller.id !== state.me.id && (
-                  <StartChatButton itemId={item.id} onChat={onChat} label="💬 メッセージを送る" />
+                  <StartChatButton itemId={item.id} onChat={onChat} label="メッセージを送る" />
                 )}
               </div>
             </div>
@@ -1986,7 +2085,7 @@ function AskBox({ itemId }: { itemId: string }) {
           </button>
         </div>
       </form>
-      {error && <p className="err">{error}</p>}
+      {error && <ErrText msg={error} />}
       {result && (
         <div className="answer-box">
           <p className="answer">
@@ -2118,7 +2217,12 @@ function FigureMaker({ item, myId, onSaved }: { item: Item; myId: string | null;
                 ? "写真と見比べて仕上げ中…（もう1分ほど）"
                 : figure
                   ? "もう一度つくる"
-                  : "✨ 写真から3D模型をつくる"}
+                  : (
+                    <>
+                      <Icon as={Sparkles} />
+                      写真から3D模型をつくる
+                    </>
+                  )}
           </button>
         )}
         {figure && unsaved && canSave && (
@@ -2131,8 +2235,8 @@ function FigureMaker({ item, myId, onSaved }: { item: Item; myId: string | null;
       {figure && unsaved && !canSave && myId !== null && phase === "" && (
         <p className="muted">模型を保存できるのは、出品した人と購入した人だけです</p>
       )}
-      {savedMsg && <p className="ok">{savedMsg}</p>}
-      {error && <p className="err">{error}</p>}
+      {savedMsg && <OkText msg={savedMsg} />}
+      {error && <ErrText msg={error} />}
     </div>
   );
 }
@@ -2189,8 +2293,13 @@ function BuyConfirm({ item, onDone, onCancel }: { item: Item; onDone: (item: Ite
               <dd>{yen(item.price)}</dd>
             </div>
           </dl>
-          {chip && <p className="buy-chip wide">🎁 {chip}</p>}
-          {error && <p className="err">{error}</p>}
+          {chip && (
+            <p className="buy-chip wide">
+              <Icon as={Gift} />
+              {chip}
+            </p>
+          )}
+          {error && <ErrText msg={error} />}
           <button className="primary big-btn" onClick={onBuy} disabled={busy}>
             {busy ? "購入中…" : "購入を確定する"}
           </button>
@@ -2241,13 +2350,13 @@ function Bought({
     <section className="buy-flow">
       <div className="panel done-card">
         <span className="done-check" aria-hidden>
-          ✓
+          <Icon as={Check} size={32} solo />
         </span>
         <div className="done-main">
           <h1>購入が完了しました！</h1>
           <p className="muted">{item.title}を購入しました。受け渡しの方法は、出品者とのメッセージで決めましょう。</p>
           <div className="done-actions">
-            {item.seller && <StartChatButton itemId={item.id} onChat={onChat} label="💬 出品者にメッセージ" />}
+            {item.seller && <StartChatButton itemId={item.id} onChat={onChat} label="出品者にメッセージ" />}
             <button className="link" onClick={onMypage}>
               マイページで確認 →
             </button>
@@ -2256,7 +2365,11 @@ function Bought({
       </div>
       <div className="done-grid">
         <div className="panel done-garden">
-          <h2 className="panel-title">{card.title}</h2>
+          <h2 className="panel-title">
+            {card.icon === "sparkles" && <Icon as={Sparkles} />}
+            {card.icon === "sprout" && <Icon as={Sprout} />}
+            {card.title}
+          </h2>
           <div className="done-photo">
             <Thumb item={item} className="thumb" photoFirst />
             {joins && <span className="garden-new">NEW</span>}
@@ -2264,14 +2377,16 @@ function Bought({
           <LevelCard count={after} known={garden !== null} failed={gardenError !== ""} />
           {card.make && (
             <button className="primary make-btn" onClick={onMake}>
-              ✨ 写真から模型をつくる
+              <Icon as={Sparkles} />
+              写真から模型をつくる
             </button>
           )}
           <small className="muted">{card.note}</small>
         </div>
         <div className="panel done-next">
           <RecRail
-            title="💡 つぎはこれ"
+            title="つぎはこれ"
+            icon={<Icon as={Lightbulb} />}
             sub={garden && level.next ? `あなたへのおすすめ・実在の出品（あと${level.toNext}個で ${level.next.name}）` : "あなたへのおすすめ・実在の出品"}
             recs={recs}
             limit={3}
@@ -2311,18 +2426,30 @@ function MyPage({
   const [error, setError] = useState("");
   const [likesError, setLikesError] = useState("");
 
-  useEffect(() => {
+  const loadMine = () =>
     Promise.all([listMyItems(), listMyPurchases()])
       .then(([m, b]) => {
         setMine(m);
         setBought(b);
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    // いいねは別に読む（読めなくても、出品・購入の区分は使える）
+  // いいねは別に読む（読めなくても、出品・購入の区分は使える）
+  const loadLikes = () =>
     listMyLikes()
       .then(setLikes)
       .catch((e) => setLikesError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => {
+    loadMine();
+    loadLikes();
   }, []);
+  const retryMine = () => {
+    setError("");
+    loadMine();
+  };
+  const retryLikes = () => {
+    setLikesError("");
+    loadLikes();
+  };
 
   const sections = mine && bought ? mySections(mine, bought) : null;
   const counts = sections ? myCounts(sections) : null;
@@ -2350,7 +2477,9 @@ function MyPage({
         </div>
         <div className="my-garden">
           <button type="button" className="mini-garden" onClick={onGarden} aria-label="箱庭を見る">
-            {minis.length > 0 ? minis.map((it) => <Thumb key={it.id} item={it} className="mini-fig" />) : <span className="mini-sprout">🌱</span>}
+            {minis.length > 0 ? minis.map((it) => <Thumb key={it.id} item={it} className="mini-fig" />) : <span className="mini-sprout">
+                <Icon as={Sprout} size={32} solo />
+              </span>}
           </button>
           <div className="my-garden-text">
             {level ? (
@@ -2369,18 +2498,19 @@ function MyPage({
         </div>
       </div>
 
-      {error && <p className="err">{error}</p>}
+      {error && <LoadError msg={error} onRetry={retryMine} />}
       <div className="my-sections">
-        <MySection title="出品中" tone="selling" items={sections?.selling ?? null} failed={!!error} empty="まだ出品していません" showModeration onOpen={onOpen} />
-        <MySection title="購入した商品" tone="bought" items={sections?.bought ?? null} failed={!!error} empty="まだ購入していません" onOpen={onOpen} />
-        <MySection title="売れた商品" tone="sold" items={sections?.sold ?? null} failed={!!error} empty="まだ売れた商品はありません" onOpen={onOpen} />
+        <MySection title="出品中" tone="selling" items={sections?.selling ?? null} failed={!!error} onRetry={retryMine} empty="まだ出品していません" showModeration onOpen={onOpen} />
+        <MySection title="購入した商品" tone="bought" items={sections?.bought ?? null} failed={!!error} onRetry={retryMine} empty="まだ購入していません" onOpen={onOpen} />
+        <MySection title="売れた商品" tone="sold" items={sections?.sold ?? null} failed={!!error} onRetry={retryMine} empty="まだ売れた商品はありません" onOpen={onOpen} />
       </div>
-      {likesError && <p className="err">{likesError}</p>}
       <MySection
         title="いいねした商品"
         tone="likes"
         items={likes}
         failed={!!likesError}
+        onRetry={retryLikes}
+        failedMsg={likesError}
         empty="まだいいねした商品はありません。商品の ♡ を押すと、ここに並びます"
         wide
         onOpen={onOpen}
@@ -2400,6 +2530,8 @@ function MySection({
   tone,
   items,
   failed,
+  failedMsg = "",
+  onRetry,
   empty,
   showModeration = false,
   wide = false,
@@ -2409,6 +2541,8 @@ function MySection({
   tone: "selling" | "bought" | "sold" | "likes";
   items: Item[] | null;
   failed: boolean;
+  failedMsg?: string; // 区分の中に出す文（無ければ「読み込めませんでした」。上にまとめて出している失敗は、ここでは読み上げない）
+  onRetry: () => void;
   empty: string;
   showModeration?: boolean;
   wide?: boolean;
@@ -2421,7 +2555,11 @@ function MySection({
         {items && <span className={`my-badge my-count-${tone}`}>{items.length}</span>}
       </div>
       {items === null ? (
-        !failed && <p className="muted">読み込み中…</p>
+        failed ? (
+          <LoadError msg={failedMsg || "読み込めませんでした"} onRetry={onRetry} alert={!!failedMsg} />
+        ) : (
+          <p className="muted">読み込み中…</p>
+        )
       ) : items.length === 0 ? (
         <p className="muted">{empty}</p>
       ) : (
@@ -2516,10 +2654,7 @@ function Garden({
       </button>
       {error && (
         <div className="garden-msg">
-          <p className="err">{error}</p>
-          <button className="ghost small" onClick={garden.reload}>
-            もう一度読み込む
-          </button>
+          <LoadError msg={error} onRetry={garden.reload} />
         </div>
       )}
       {!data && !error && <p className="muted">読み込み中…</p>}
@@ -2534,7 +2669,10 @@ function Garden({
                   </h1>
                   <span className="muted">いまは{TIME_TEXT[time]}</span>
                 </div>
-                {data.entries.length > 0 && <span className="hint-chip">✋ ドラッグで並び替えできるよ</span>}
+                {data.entries.length > 0 && <span className="hint-chip">
+                    <Icon as={Hand} />
+                    ドラッグで並び替えできるよ
+                  </span>}
               </div>
               {/* カウンターはマイページと同じ件数チップ（模型の有無にかかわらず数える）。箱庭に並ぶのは、そのうち模型のある物 */}
               {counts && (
@@ -2562,21 +2700,23 @@ function Garden({
                         きれいに並べ直す
                       </button>
                       <button className="ghost small" onClick={takePhoto}>
-                        📸 記念撮影
+                        <Icon as={Camera} />
+                        記念撮影
                       </button>
                     </div>
                   </div>
-                  {garden.layoutMsg && <p className={garden.layoutMsg.endsWith("しました") ? "ok" : "err"}>{garden.layoutMsg}</p>}
-                  {shotMsg && <p className="ok">{shotMsg}</p>}
+                  {garden.layoutMsg && (garden.layoutMsg.endsWith("しました") ? <OkText msg={garden.layoutMsg} /> : <ErrText msg={garden.layoutMsg} />)}
+                  {shotMsg && <OkText msg={shotMsg} />}
                 </>
               ) : (
                 <div className="garden-empty">
                   <p>
-                    まだ模型がありません。写真つきの商品を開いて「✨ 写真から3D模型をつくる」→「この模型を保存して箱庭に飾る」と、ここに並びます。
+                    まだ模型がありません。写真つきの商品を開いて「写真から3D模型をつくる」→「この模型を保存して箱庭に飾る」と、ここに並びます。
                   </p>
                   {toMake.length > 0 && (
                     <button className="primary small" onClick={showMissing}>
-                      ✨ 模型をつくれる商品を見る（{toMake.length}件）
+                      <Icon as={Sparkles} />
+                      模型をつくれる商品を見る（{toMake.length}件）
                     </button>
                   )}
                 </div>
@@ -2597,7 +2737,8 @@ function Garden({
                 </div>
                 {toMake.length > 0 && (
                   <button className="make-chip" onClick={showMissing}>
-                    ✨ {makeableText(toMake.length)}
+                    <Icon as={Sparkles} />
+                    {makeableText(toMake.length)}
                   </button>
                 )}
               </LevelCard>
@@ -2628,7 +2769,12 @@ function Garden({
                               : "写真がないので模型はつくれません"}
                         </small>
                       </span>
-                      {canMakeFigure(it) && <span className="make-go">✨ 模型をつくる</span>}
+                      {canMakeFigure(it) && (
+                        <span className="make-go">
+                          <Icon as={Sparkles} />
+                          模型をつくる
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -2643,6 +2789,7 @@ function Garden({
 
 // ---- メッセージを始めるボタン（詳細・購入完了で使う） ----
 function StartChatButton({ itemId, onChat, label }: { itemId: string; onChat: (conv: Conversation) => void; label: string }) {
+  // ラベルの前に吹き出しのアイコン（ヘッダー・下部タブの「メッセージ」と同じ）
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const onClick = async () => {
@@ -2658,9 +2805,16 @@ function StartChatButton({ itemId, onChat, label }: { itemId: string; onChat: (c
   return (
     <div className="start-chat">
       <button className="ghost" onClick={onClick} disabled={busy}>
-        {busy ? "準備中…" : label}
+        {busy ? (
+          "準備中…"
+        ) : (
+          <>
+            <Icon as={MessageCircle} />
+            {label}
+          </>
+        )}
       </button>
-      {error && <p className="err">{error}</p>}
+      {error && <ErrText msg={error} />}
     </div>
   );
 }
@@ -2692,6 +2846,7 @@ function Messages({
 }) {
   const [convs, setConvs] = useState<Conversation[] | null>(null);
   const [error, setError] = useState("");
+  const [loadN, setLoadN] = useState(0); // 「もう一度読み込む」で増やす（一覧の読み込みをやり直す）
   const { state } = useAuth();
   const myId = state.status === "ready" ? state.me.id : "";
   const now = useNow();
@@ -2729,7 +2884,11 @@ function Messages({
       alive = false;
       clearInterval(t);
     };
-  }, [convId]);
+  }, [convId, loadN]);
+  const retry = () => {
+    setError("");
+    setLoadN((n) => n + 1);
+  };
 
   // 見える・見えないが変わったら、ナビの数もその状態で数え直す
   useEffect(() => {
@@ -2758,7 +2917,7 @@ function Messages({
     <section className={`dm ${conv ? "dm-open" : ""}`}>
       <div className="panel dm-list">
         <h1 className="dm-title">メッセージ</h1>
-        {error && <p className="err">{error}</p>}
+        {error && <LoadError msg={error} onRetry={retry} />}
         {list === null && !error && <p className="muted">読み込み中…</p>}
         {list?.length === 0 && <p className="muted">まだやりとりはありません。商品ページの「メッセージを送る」から始められます。</p>}
         <ul className="dm-convs">
@@ -2803,9 +2962,13 @@ function Messages({
             onRead={(total) => onRead(conv.id, total)}
           />
         ) : (
-          <div className="panel dm-empty">
-            <p className="muted">左の一覧から、やりとりを選んでください。</p>
-          </div>
+          // 一覧が読めなかったとき・0件のときは、選べる物が無いので案内を出さない
+          !error &&
+          list?.length !== 0 && (
+            <div className="panel dm-empty">
+              <p className="muted">左の一覧から、やりとりを選んでください。</p>
+            </div>
+          )
         )}
       </div>
     </section>
@@ -3041,7 +3204,7 @@ function Chat({
         })}
         <div ref={bottom} />
       </div>
-      {error && <p className="err">{error}</p>}
+      {error && <ErrText msg={error} />}
       <form className="send" onSubmit={onSend}>
         <textarea
           value={body}
@@ -3071,6 +3234,7 @@ function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [loadN, setLoadN] = useState(0); // 「もう一度読み込む」で増やす
 
   useEffect(() => {
     let stale = false;
@@ -3080,7 +3244,11 @@ function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
     return () => {
       stale = true;
     };
-  }, [tab]);
+  }, [tab, loadN]);
+  const retry = () => {
+    setError("");
+    setLoadN((n) => n + 1);
+  };
 
   // タブを替えたら読み直す（読み込み中の表示から）
   const switchTab = (t: "review" | "hidden") => {
@@ -3119,8 +3287,8 @@ function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
           非公開{tab === "hidden" && items && `（${items.length}）`}
         </button>
       </div>
-      {error && <p className="err">{error}</p>}
-      {done && <p className="ok">{done}</p>}
+      {error && (items === null ? <LoadError msg={error} onRetry={retry} /> : <ErrText msg={error} />)}
+      {done && <OkText msg={done} />}
       {items === null && !error && <p className="muted">読み込み中…</p>}
       {items?.length === 0 && <p className="muted">{tab === "review" ? "確認待ちの商品はありません" : "非公開の商品はありません"}</p>}
       <ul className="admin-rows">

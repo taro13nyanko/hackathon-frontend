@@ -340,7 +340,7 @@ export async function getPeerRead(conversationId: string): Promise<string> {
   return typeof got?.peer_last_read_message_id === "string" ? got.peer_last_read_message_id : "";
 }
 
-// getUnread は未読の合計（ナビの 💬 のバッジ）。
+// getUnread は未読の合計（ナビのメッセージのバッジ）。
 export async function getUnread(): Promise<number> {
   const res = await authFetch("/me/unread");
   if (!res.ok) throw await dmError(res, "未読の数の取得に失敗しました");

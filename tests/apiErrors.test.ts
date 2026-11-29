@@ -8,6 +8,7 @@ import {
   createItemError,
   LIKE_MESSAGES,
   ProhibitedError,
+  splitHttpStatus,
   prohibitedFrom,
   toApiError,
   VOICE_MESSAGES,
@@ -77,4 +78,28 @@ test("toApiError はエラーコードで文言を引き、無いコードは HT
     assert.equal(e.status, status);
     assert.equal(e.code, code);
   }
+});
+
+test("splitHttpStatus は末尾の (HTTP 番号) を画面の文から外し、番号を別に返す", () => {
+  const cases: [string, string, number | null][] = [
+    ["商品一覧の取得に失敗しました (HTTP 500)", "商品一覧の取得に失敗しました", 500],
+    ["メッセージ一覧の取得に失敗しました (HTTP 503)", "メッセージ一覧の取得に失敗しました", 503],
+    // 番号の無い文はそのまま
+    ["この商品は見つかりませんでした", "この商品は見つかりませんでした", null],
+    // 途中の括弧（回数の説明など）は外さない
+    ["少し時間をおいてから、もう一度お試しください（1分に5回まで）", "少し時間をおいてから、もう一度お試しください（1分に5回まで）", null],
+    // 末尾でない「(HTTP …)」は外さない
+    ["(HTTP 500) のあとに文がある", "(HTTP 500) のあとに文がある", null],
+    ["", "", null],
+  ];
+  for (const [message, text, status] of cases) {
+    assert.deepEqual(splitHttpStatus(message), { text, status });
+  }
+});
+
+test("toApiError の既定文も splitHttpStatus で番号だけを外せる（画面には番号なし、console には番号あり）", () => {
+  const e = toApiError(500, "", ASK_MESSAGES, "質問に失敗しました");
+  assert.equal(e.message, "質問に失敗しました (HTTP 500)");
+  assert.deepEqual(splitHttpStatus(e.message), { text: "質問に失敗しました", status: 500 });
+  assert.deepEqual(splitHttpStatus(createItemError(502, null).message), { text: "出品に失敗しました", status: 502 });
 });

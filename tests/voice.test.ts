@@ -76,7 +76,8 @@ test("withTimeout：期限のあとで届いた値は onLate に1回だけ渡す
 test("時間切れの文言はアドレスバーのマイクに触れ、もう一度押すこと・キーワードでも探せることを言う。ブロック済みは先に案内する", () => {
   const msg = micErrorMessage("TimeoutError");
   assert.match(msg, /アドレスバーのマイクのアイコン/);
-  assert.match(msg, /もう一度🎤を押してください/);
+  assert.match(msg, /もう一度マイクのボタンを押してください/);
+  assert.doesNotMatch(msg, /\p{Extended_Pictographic}/u, "絵文字ではなく、ボタンの名前で言う");
   assert.match(msg, /キーワードでも探せます/);
   assert.equal(permissionHint("denied"), micErrorMessage("NotAllowedError"));
   assert.equal(permissionHint("prompt"), null);
