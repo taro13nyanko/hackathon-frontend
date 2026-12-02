@@ -327,6 +327,13 @@ img.thumb.small { height: 48px; }
   max-width: none; /* p だが箱庭の枠そのものなので、説明文の 42em の上限を付けない（付けると枠が縮んで左に寄る） */
 }
 .garden-msg p { margin: 0; }
+/* 箱庭の枠の中の一言は、時間帯の空（garden.ts の SKY_COLORS）の上に載る。空の上下と真ん中のどこでも 4.5 以上になる色にする。
+   朝・昼・夕方：薄い文字 #4e423b（4.81 以上）・エラー #861610（4.88 以上）。夜：文字 #fdf3e3（9.03 以上）・薄い文字 #d8d2e8（6.76 以上）・エラー #ffc2b8（6.46 以上） */
+.garden-card .garden-msg .muted, .garden-card .garden-msg.muted { color: #4e423b; }
+.garden-card .garden-msg .err { color: #861610; }
+.garden-card[data-time="night"] .garden-msg { color: #fdf3e3; }
+.garden-card[data-time="night"] .garden-msg .muted, .garden-card[data-time="night"] .garden-msg.muted { color: #d8d2e8; }
+.garden-card[data-time="night"] .garden-msg .err { color: #ffc2b8; }
 .collect-chip {
   position: absolute; left: var(--space-3); bottom: var(--space-3); padding: var(--space-2) var(--space-3); line-height: var(--lh-one); border-radius: var(--pill);
   background: rgba(255, 255, 255, 0.92); color: var(--heading); font-size: var(--fs-xs); font-weight: 700; box-shadow: var(--shadow);

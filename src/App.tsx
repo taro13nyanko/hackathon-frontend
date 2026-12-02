@@ -798,7 +798,7 @@ function Home({
           </h2>
           <span className="muted">いまは{TIME_TEXT[time]}</span>
         </div>
-        <div className="garden-card" style={{ background: `linear-gradient(${skyTop}, ${skyBottom})` }}>
+        <div className="garden-card" data-time={time} style={{ background: `linear-gradient(${skyTop}, ${skyBottom})` }}>
           {loading ? (
             <p className="garden-msg muted">箱庭を読み込み中…</p>
           ) : garden.error ? (
@@ -2683,7 +2683,7 @@ function Garden({
               )}
               {data.entries.length > 0 ? (
                 <>
-                  <div className="garden-card" style={{ background: `linear-gradient(${skyTop}, ${skyBottom})` }}>
+                  <div className="garden-card" data-time={time} style={{ background: `linear-gradient(${skyTop}, ${skyBottom})` }}>
                     <ErrorBoundary fallback={<p className="garden-msg muted">箱庭を表示できませんでした</p>}>
                       <Suspense fallback={<p className="garden-msg muted">箱庭を準備中…</p>}>
                         <Garden3D entries={data.entries} time={time} selectedId={selected} onSelect={setSelected} onMove={garden.onMove} handleRef={handle} />
