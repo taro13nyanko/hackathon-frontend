@@ -402,7 +402,7 @@ export async function makeFigure(
   const code = await errorCode(res);
   const messages: Record<string, string> = {
     invalid_input: "この写真は使えません（JPEG・PNG・WebP、4MB まで）",
-    too_many: "少し時間をおいてから、もう一度お試しください（1分に6回まで）",
+    too_many: "少し時間をおいてから、もう一度お試しください（模型づくりは10分に5体・1日20体まで）",
     ai_failed: "模型を作れませんでした。もう一度お試しください",
     profile_required: "表示名を登録してください",
     unauthorized: "ログインしてください",
