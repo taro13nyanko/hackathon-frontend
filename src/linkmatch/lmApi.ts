@@ -1,6 +1,8 @@
 // LinkMatch（LinkedIn 風の営業フィード）の通信。仕様は backend の controller/feed.go と
 // 「新サービス_営業フィード/API追加仕様_2026-12-12.md」。
-import { API_URL, ApiError, authFetch, errorCode, optionalHeaders } from "../api";
+import { API_URL, ApiError, authFetch, optionalHeaders } from "../api";
+import { codeOf } from "../apiErrors";
+import { prohibitedReason } from "./lmView";
 import type { Message } from "../api";
 
 export type Seller = { id: string; display_name: string };
@@ -130,8 +132,10 @@ const MESSAGES: Record<string, string> = {
 };
 
 async function fail(res: Response, fallback: string): Promise<never> {
-  const code = await errorCode(res);
-  throw new ApiError(MESSAGES[code] ?? `${fallback} (HTTP ${res.status})`, res.status, code);
+  const body: unknown = await res.json().catch(() => null);
+  const code = codeOf(body);
+  // 不適切な内容で止められたときは、サーバーが返した理由をそのまま出す
+  throw new ApiError(prohibitedReason(body) ?? MESSAGES[code] ?? `${fallback} (HTTP ${res.status})`, res.status, code);
 }
 
 async function getPublic<T>(path: string, fallback: string): Promise<T> {
