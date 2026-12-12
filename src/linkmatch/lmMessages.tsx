@@ -139,7 +139,11 @@ function Chat({ conv, onRead }: { conv: Conversation; onRead: () => void }) {
     return () => window.clearInterval(t);
   }, [conv.id, lastId, loadDrafts, onRead]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [msgs.length]);
+  // 波かっこ必須：新しい Chrome の scrollIntoView は Promise を返すので、矢印関数でそのまま返すと
+  // React が後片付けの関数として呼んで「destroy is not a function」で画面ごと落ちる（2026-12-12 Muse の報告）
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs.length]);
 
   const push = (m: Message) => setMsgs((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
   const submit = async (e: FormEvent) => {

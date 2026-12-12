@@ -1457,3 +1457,16 @@
   color: #555;
   overflow-wrap: anywhere;
 }
+
+/* 「この商品に決める」の画面内の確認 */
+.lm-decide-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lm-decide-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}

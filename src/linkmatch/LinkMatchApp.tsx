@@ -2,6 +2,7 @@ import { ArrowLeftRight, Home, MessageCircle, PlusSquare, Search, Settings, User
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { DISPLAY_NAME_MAX, getUnread, listMyItems, type Item, type Member } from "../api";
 import { useAuth } from "../auth";
+import ErrorBoundary from "../ErrorBoundary";
 import { AvatarPicker } from "../MemberAvatar";
 import { Icon } from "../Icon";
 import { FeedPage, MinePage, PostPage } from "./lmFeed";
@@ -172,7 +173,14 @@ export default function LinkMatchApp({ onSwitch }: { onSwitch: () => void }) {
 
         <main className="lm-main">
           <ErrorLine msg={authError} />
-          {state.status === "needsProfile" ? <RegisterCard /> : <Page view={view} />}
+          {state.status === "needsProfile" ? (
+            <RegisterCard />
+          ) : (
+            // 1つの画面で表示に失敗しても、メニューは残して他の画面へ移れるようにする（画面を移ると作り直す）
+            <ErrorBoundary key={JSON.stringify(view)} fallback={<PageFailed />}>
+              <Page view={view} />
+            </ErrorBoundary>
+          )}
         </main>
 
         <nav className="lm-tabbar" aria-label="LinkMatch のメニュー（スマホ）">
@@ -200,6 +208,14 @@ export default function LinkMatchApp({ onSwitch }: { onSwitch: () => void }) {
         </nav>
       </div>
     </LmContext.Provider>
+  );
+}
+
+function PageFailed() {
+  return (
+    <section className="lm-card" role="alert">
+      <p>この画面を表示できませんでした。上のメニューからほかの画面へ移るか、ページを再読み込みしてください。</p>
+    </section>
   );
 }
 
