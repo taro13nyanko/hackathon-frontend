@@ -4,7 +4,7 @@ import { API_URL, ApiError, authFetch, errorCode, optionalHeaders } from "../api
 import type { Message } from "../api";
 
 export type Seller = { id: string; display_name: string };
-export type Via = "human" | "muse";
+export type Via = "human" | "muse" | "ai";
 
 export type ItemCard = {
   id: string;
@@ -76,6 +76,7 @@ export type Profile = {
   recent_sold?: string[];
   recent_bought?: string[];
   agent?: AgentSummary | null;
+  ai_pitch_today?: number;
 };
 
 export type ConnMember = { id: string; display_name: string; headline: string; since?: string; reason?: string };
@@ -92,8 +93,11 @@ export type AgentSettings = {
   places: string;
   price_margin_pct: number;
   min_condition: "any" | "good" | "like_new";
+  ai_auto_pitch: boolean;
+  updated_at: string | null; // 本人が一度も保存していなければ null
 };
-export type AgentLog = { id: string; action: "post" | "pitch" | "draft"; summary: string; target_id: string; created_at: string };
+export type AgentLog = { id: string; action: "post" | "pitch" | "draft"; summary: string; target_id: string; created_at: string; actor?: "muse" | "ai" };
+export type ComposedWant = { body: string; budget: number; tags: string[]; place: string };
 export type Draft = { id: string; conversation_id: string; body: string; via: "muse" | "gemini"; created_at: string };
 export type Match = ItemCard & { reason?: string };
 
@@ -119,6 +123,8 @@ const MESSAGES: Record<string, string> = {
   already_rated: "もう評価しました",
   not_sold: "まだ売れていない商品です",
   agent_not_allowed: "Muse にこの操作を許可していません",
+  ai_off: "AI 営業担当がオフです。設定でオンにしてください",
+  ai_unavailable: "AI が混み合っています。少し待ってからもう一度お試しください",
 };
 
 async function fail(res: Response, fallback: string): Promise<never> {
@@ -163,6 +169,16 @@ export const createPitch = (postId: string, input: { item_id: string; body: stri
 
 export const setPostLike = (postId: string, liked: boolean) =>
   send<{ liked: boolean; like_count: number }>(liked ? "PUT" : "DELETE", `/feed/posts/${enc(postId)}/like`, undefined, "いいねできませんでした");
+
+// ---- AI 営業担当（LinkMatch に組み込み） ----
+// 欲しいものを投稿した直後に1回呼ぶ。2回目以降はすでに作られた営業が返る
+export const aiMatch = (postId: string) =>
+  send<{ pitches: Pitch[] }>("POST", `/feed/posts/${enc(postId)}/ai-match`, undefined, "AI 営業担当が出品を探せませんでした").then((r) => r.pitches ?? []);
+// 自分の出品を、合う欲しいものに AI が営業しに行く
+export const aiPitchRun = () => send<{ pitches: Pitch[] }>("POST", "/me/ai-pitch/run", undefined, "AI に営業させられませんでした").then((r) => r.pitches ?? []);
+// 走り書き → 本文・予算・タグ・場所
+export const composeWant = (text: string) => send<ComposedWant>("POST", "/feed/compose", { text }, "AI で整えられませんでした");
+export const COMPOSE_TEXT_MAX = 200;
 
 // ---- プロフィール・つながり ----
 export const getProfile = (id: string) => getPublic<Profile>(`/members/${enc(id)}/profile`, "プロフィールを読めませんでした");

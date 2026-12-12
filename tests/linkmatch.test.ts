@@ -1,7 +1,7 @@
 // LinkMatch の表示の決まり（src/linkmatch/lmView.ts）の単体テスト。実行：npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canDecide, canPitch, connectButton, maskToken, parseBudget, parseTags, percent, ratingLabel, serviceFrom, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
+import { actorLabel, aiBannerKey, aiMatchLine, aiRunLine, canDecide, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
 import type { Pitch } from "../src/linkmatch/lmApi.ts";
 
 const pitch = (id: string, price: number, status: "on_sale" | "sold" = "on_sale"): Pitch => ({
@@ -73,4 +73,36 @@ test("表示の文言", () => {
   assert.equal(connectButton(undefined).label, "つながる");
   const t = "muse_" + "x".repeat(40) + "abcd";
   assert.ok(maskToken(t).startsWith("muse_") && maskToken(t).endsWith("abcd") && !maskToken(t).includes("xxxx"));
+});
+
+test("viaLabel：AI 営業担当", () => {
+  assert.equal(viaLabel("ai", "pitch"), "AI 営業担当が営業");
+  assert.equal(viaLabel("ai", "post"), "AI 営業担当");
+  assert.equal(viaLabel("human", "post"), "本人による投稿");
+});
+
+test("mergePitches：重複（同じ id・同じ商品）を足さず、id 順に並べ、件数を足した分だけ増やす", () => {
+  const post = { pitch_count: 5, pitches: [pitch("3", 100), pitch("1", 100)] };
+  const ai = { ...pitch("2", 200), via: "ai" as const };
+  const sameItem = { ...pitch("9", 300), item: { ...pitch("3", 1).item } };
+  const got = mergePitches(post, [ai, pitch("1", 100), sameItem, ai]);
+  assert.deepEqual(got.pitches.map((p) => p.id), ["1", "2", "3"]);
+  assert.equal(got.pitch_count, 6);
+  assert.equal(post.pitches.length, 2, "元の投稿は変えない");
+  assert.equal(mergePitches(post, []), post, "足すものが無ければ同じもの");
+});
+
+test("AI の結果の1行・バナー・ログの誰が", () => {
+  assert.equal(aiMatchLine(2), "AI 営業担当から 2 件の営業が届きました");
+  assert.equal(aiMatchLine(0), "いまは合う出品が見つかりませんでした");
+  assert.ok(aiRunLine(3).includes("3"));
+  assert.equal(showAiBanner({ ai_auto_pitch: false, updated_at: null }, false), true);
+  assert.equal(showAiBanner({ ai_auto_pitch: false, updated_at: null }, true), false);
+  assert.equal(showAiBanner({ ai_auto_pitch: true, updated_at: null }, false), false);
+  assert.equal(showAiBanner({ ai_auto_pitch: false, updated_at: "2026-12-12T00:00:00Z" }, false), false);
+  assert.equal(showAiBanner(null, false), false);
+  assert.notEqual(aiBannerKey("u1"), aiBannerKey("u2"));
+  assert.equal(actorLabel("ai"), "AI 営業担当");
+  assert.equal(actorLabel("muse"), "Muse");
+  assert.equal(actorLabel(undefined), "Muse");
 });

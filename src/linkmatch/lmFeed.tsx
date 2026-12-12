@@ -4,6 +4,13 @@ import { buyItem, listMyPurchases, startConversation, type Purchase } from "../a
 import { Icon } from "../Icon";
 import { useLm } from "./LinkMatchApp";
 import {
+  aiMatch,
+  aiPitchRun,
+  composeWant,
+  getAgentSettings,
+  saveAgentSettings,
+  COMPOSE_TEXT_MAX,
+  type AgentSettings,
   createPitch,
   createPost,
   getFeed,
@@ -26,7 +33,10 @@ import {
   type Profile,
 } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, ItemCardView, MuseOn, Stars, ViaBadge, When } from "./lmParts";
-import { canDecide, canPitch, parseBudget, parseTags, percent, sortPitches, yen, type PitchSort } from "./lmView";
+import { aiBannerKey, aiMatchLine, aiRunLine, canDecide, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
+
+// 投稿カードに出す AI 営業担当の状況（探している／結果／エラー）
+type AiNote = { text: string; error?: boolean };
 
 // ================= ホーム（3列のフィード） =================
 export function FeedPage({ q }: { q: string }) {
@@ -51,14 +61,31 @@ export function FeedPage({ q }: { q: string }) {
   useEffect(() => load(), [load, myId]);
 
   const replace = (p: FeedPost) => setPosts((prev) => prev?.map((x) => (x.id === p.id ? p : x)) ?? prev);
+  const [aiNotes, setAiNotes] = useState<Record<string, AiNote>>({});
+  const [statsKey, setStatsKey] = useState(0);
+  const note = (id: string, n: AiNote) => setAiNotes((prev) => ({ ...prev, [id]: n }));
+
+  // 欲しいものを投稿したら、すぐ AI 営業担当に合う出品を探させる（失敗しても投稿はそのまま）
+  const posted = (p: FeedPost) => {
+    setPosts((prev) => [p, ...(prev ?? [])]);
+    if (p.kind !== "want") return;
+    note(p.id, { text: "AI 営業担当が合う出品を探しています…" });
+    aiMatch(p.id)
+      .then((got) => {
+        setPosts((prev) => prev?.map((x) => (x.id === p.id ? mergePitches(x, got) : x)) ?? prev);
+        note(p.id, { text: aiMatchLine(got.length) });
+      })
+      .catch((e) => note(p.id, { text: errText(e), error: true }));
+  };
 
   return (
     <div className="lm-grid">
       <aside className="lm-left">
-        {me ? <MeCard /> : <GuestCard />}
+        {me ? <MeCard refreshKey={statsKey} /> : <GuestCard />}
       </aside>
       <div className="lm-center">
-        {me && <Composer onPosted={(p) => setPosts((prev) => [p, ...(prev ?? [])])} />}
+        {me && <AiBanner key={me.id} onRan={() => setStatsKey((k) => k + 1)} />}
+        {me && <Composer onPosted={posted} />}
         <div className="lm-filter" role="tablist" aria-label="投稿の種類">
           {(
             [
@@ -80,7 +107,7 @@ export function FeedPage({ q }: { q: string }) {
             <p className="lm-muted">まだ投稿がありません。欲しいものを書いてみましょう。</p>
           </Card>
         )}
-        {posts?.map((p) => <PostCard key={p.id} post={p} onChange={replace} />)}
+        {posts?.map((p) => <PostCard key={p.id} post={p} onChange={replace} aiNote={aiNotes[p.id]} />)}
         {more && posts && (
           <button className="lm-btn lm-btn-ghost lm-more" onClick={() => load(posts[posts.length - 1].id)}>
             もっと見る
@@ -110,12 +137,12 @@ function GuestCard() {
 }
 
 // 左の列：自分のプロフィールの小さいカード
-function MeCard() {
+function MeCard({ refreshKey = 0 }: { refreshKey?: number }) {
   const { me, go } = useLm();
   const [p, setP] = useState<Profile | null>(null);
   useEffect(() => {
     if (me) getProfile(me.id).then(setP).catch(() => setP(null));
-  }, [me]);
+  }, [me, refreshKey]);
   if (!me) return null;
   return (
     <Card className="lm-mecard">
@@ -143,10 +170,95 @@ function MeCard() {
           <dt>今週の閲覧</dt>
           <dd>{p?.profile_views_week ?? "—"}</dd>
         </div>
+        <div>
+          <dt>今日 AI が営業</dt>
+          <dd>{p ? (p.ai_pitch_today ?? 0) : "—"}</dd>
+        </div>
       </dl>
       <button className="lm-btn lm-btn-ghost lm-wide" onClick={() => go({ kind: "settings" })}>
-        Muse の設定
+        AI 営業担当・Muse の設定
       </button>
+    </Card>
+  );
+}
+
+// フィードの上：AI 営業担当をまだ設定していない人へのお知らせ（「あとで」は端末に覚える）
+function AiBanner({ onRan }: { onRan: () => void }) {
+  const { myId, go } = useLm();
+  const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [later, setLater] = useState(() => {
+    try {
+      return localStorage.getItem(aiBannerKey(myId)) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    getAgentSettings()
+      .then(setSettings)
+      .catch(() => setSettings(null));
+  }, []);
+  if (!done && !err && !showAiBanner(settings, later)) return null;
+
+  const turnOn = async () => {
+    if (!settings) return;
+    setBusy(true);
+    setErr("");
+    try {
+      setSettings(await saveAgentSettings({ ...settings, ai_auto_pitch: true }));
+      setDone("AI 営業担当をオンにしました。合う欲しいものを探しています…");
+      const got = await aiPitchRun();
+      setDone(aiRunLine(got.length));
+      onRan();
+    } catch (e) {
+      setDone((d) => (d ? "AI 営業担当をオンにしました" : d));
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const dismiss = () => {
+    try {
+      localStorage.setItem(aiBannerKey(myId), "1");
+    } catch {
+      /* 保存できなくても、この画面では閉じる */
+    }
+    setLater(true);
+    setDone("");
+    setErr("");
+  };
+
+  return (
+    <Card className="lm-ai-banner">
+      <p>
+        <Icon as={Sparkles} size={16} /> AI 営業担当をオンにすると、あなたの出品を合う人に自動で営業します
+      </p>
+      {done ? (
+        <div className="lm-ai-row">
+          <span className="lm-muted" aria-live="polite">
+            {done}
+          </span>
+          <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={() => go({ kind: "settings" })}>
+            設定を見る
+          </button>
+          <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={dismiss} disabled={busy}>
+            閉じる
+          </button>
+        </div>
+      ) : (
+        <div className="lm-ai-row">
+          <button className="lm-btn lm-btn-primary" onClick={turnOn} disabled={busy || !settings}>
+            オンにする
+          </button>
+          <button className="lm-btn lm-btn-ghost" onClick={dismiss} disabled={busy}>
+            あとで
+          </button>
+        </div>
+      )}
+      <ErrorLine msg={err} />
     </Card>
   );
 }
@@ -161,8 +273,28 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
   const [budget, setBudget] = useState("");
   const [tags, setTags] = useState("");
   const [busy, setBusy] = useState(false);
+  const [polishing, setPolishing] = useState(false);
   const [err, setErr] = useState("");
   const tagList = parseTags(tags);
+
+  // 走り書きを AI に本文・予算・タグ・場所へ分けてもらう（投稿前に直せる）
+  const polish = async () => {
+    const text = Array.from(body.trim()).slice(0, COMPOSE_TEXT_MAX).join("");
+    if (!text) return;
+    setPolishing(true);
+    setErr("");
+    try {
+      const r = await composeWant(text);
+      if (r.body) setBody(r.body);
+      setBudget(r.budget > 0 ? String(r.budget) : "");
+      setTags((r.tags ?? []).map((t) => `#${t}`).join(" "));
+      if (r.place) setPlace(r.place);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setPolishing(false);
+    }
+  };
   const chosen = itemId || myItems[0]?.id || "";
 
   const submit = async (e: FormEvent) => {
@@ -264,9 +396,17 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
           <span className="lm-muted lm-small">
             {body.length}/{POST_BODY_MAX}
           </span>
-          <button className="lm-btn lm-btn-primary" disabled={busy || !body.trim() || (mode === "offer" && !chosen)}>
-            投稿する
-          </button>
+          <span className="lm-ai-row">
+            {mode === "want" && (
+              <button type="button" className="lm-btn lm-btn-outline" onClick={polish} disabled={polishing || busy || !body.trim()} title="走り書きを本文・予算・タグ・場所に分けます">
+                <Icon as={Sparkles} size={16} />
+                {polishing ? "整えています…" : "AI で整える"}
+              </button>
+            )}
+            <button className="lm-btn lm-btn-primary" disabled={busy || polishing || !body.trim() || (mode === "offer" && !chosen)}>
+              投稿する
+            </button>
+          </span>
         </div>
         <ErrorLine msg={err} />
       </form>
@@ -275,7 +415,7 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
 }
 
 // ================= 投稿カード =================
-export function PostCard({ post, onChange, detail = false }: { post: FeedPost; onChange: (p: FeedPost) => void; detail?: boolean }) {
+export function PostCard({ post, onChange, detail = false, aiNote }: { post: FeedPost; onChange: (p: FeedPost) => void; detail?: boolean; aiNote?: AiNote }) {
   const { myId, go, needLogin } = useLm();
   const [pitching, setPitching] = useState(false);
   const [shared, setShared] = useState(false);
@@ -357,6 +497,11 @@ export function PostCard({ post, onChange, detail = false }: { post: FeedPost; o
           {shared ? "コピーしました" : "共有"}
         </button>
       </div>
+      {aiNote && (
+        <p className={aiNote.error ? "lm-error" : "lm-ai-status"} aria-live="polite">
+          {aiNote.text}
+        </p>
+      )}
       {pitching && canPitch(post, myId) && (
         <PitchForm
           post={post}

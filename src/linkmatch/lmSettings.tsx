@@ -1,8 +1,12 @@
-import { Bot, Copy, KeyRound, ShieldCheck, Unplug } from "lucide-react";
+import { Bot, Copy, KeyRound, ShieldCheck, Sparkles, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLm } from "./LinkMatchApp";
 import { Icon } from "../Icon";
 import {
   API_BASE,
+  aiPitchRun,
+  getPost,
+  type Pitch,
   getAgentLog,
   getAgentSettings,
   getToken,
@@ -14,11 +18,12 @@ import {
   type TokenStatus,
 } from "./lmApi";
 import { Card, ErrorLine, errText, MuseOn, When } from "./lmParts";
-import { maskToken } from "./lmView";
+import { actorLabel, aiRunLine, maskToken, yen } from "./lmView";
 
 const ACTION_LABEL: Record<AgentLog["action"], string> = { post: "投稿", pitch: "営業", draft: "返信の下書き" };
 
 export function SettingsPage() {
+  const { go } = useLm();
   const [status, setStatus] = useState<TokenStatus | null>(null);
   const [fresh, setFresh] = useState("");
   const [shown, setShown] = useState(false);
@@ -27,6 +32,9 @@ export function SettingsPage() {
   const [saved, setSaved] = useState("");
   const [log, setLog] = useState<AgentLog[]>([]);
   const [err, setErr] = useState("");
+  const [running, setRunning] = useState(false);
+  const [ran, setRan] = useState<{ line: string; pitches: Pitch[]; wants: Record<string, string> } | null>(null);
+  const [runErr, setRunErr] = useState("");
 
   useEffect(() => {
     getToken()
@@ -69,6 +77,32 @@ export function SettingsPage() {
       setShown(true);
     }
   };
+  // 今すぐ AI 営業担当に、自分の出品を合う欲しいものへ営業させる
+  const runAi = async () => {
+    setRunning(true);
+    setRunErr("");
+    try {
+      const pitches = await aiPitchRun();
+      const wants: Record<string, string> = {};
+      await Promise.all(
+        [...new Set(pitches.map((p) => p.post_id))].map((id) =>
+          getPost(id)
+            .then((post) => {
+              wants[id] = post.body;
+            })
+            .catch(() => undefined),
+        ),
+      );
+      setRan({ line: aiRunLine(pitches.length), pitches, wants });
+      getAgentLog()
+        .then(setLog)
+        .catch(() => undefined);
+    } catch (e) {
+      setRunErr(errText(e));
+    } finally {
+      setRunning(false);
+    }
+  };
   const update = async (patch: Partial<AgentSettings>) => {
     if (!settings) return;
     const next = { ...settings, ...patch };
@@ -87,9 +121,47 @@ export function SettingsPage() {
     <div className="lm-grid lm-grid-detail">
       <div className="lm-center">
         <Card>
-          <h1 className="lm-h2">
-            <Icon as={Bot} size={20} /> Muse 連携
-          </h1>
+          <div className="lm-sort">
+            <h1 className="lm-h2">
+              <Icon as={Sparkles} size={20} /> AI 営業担当（LinkMatch に組み込み）
+            </h1>
+            <span className="lm-muted lm-small" aria-live="polite">
+              {saved}
+            </span>
+          </div>
+          <p className="lm-muted">AI が合う欲しいものを見つけて、あなたの出品を営業します。購入とメッセージの送信はいつも本人です。</p>
+          {settings && <Toggle label="AI 営業担当に自動で営業させる" checked={settings.ai_auto_pitch} onChange={(v) => update({ ai_auto_pitch: v })} />}
+          <p className="lm-muted lm-small">1日の上限・受け渡し場所・予算を超えてよい幅は、下の「Muse にまかせること」と同じ設定を使います。</p>
+          <div className="lm-row-actions">
+            <button className="lm-btn lm-btn-primary" onClick={runAi} disabled={running || !settings?.ai_auto_pitch} title={settings?.ai_auto_pitch ? undefined : "オンにすると使えます"}>
+              <Icon as={Sparkles} size={16} />
+              {running ? "営業先を探しています…" : "今すぐ AI に営業させる"}
+            </button>
+          </div>
+          {ran && (
+            <div aria-live="polite">
+              <p className="lm-ai-status">{ran.line}</p>
+              {ran.pitches.length > 0 && (
+                <ul className="lm-ai-results">
+                  {ran.pitches.map((pt) => (
+                    <li key={pt.id}>
+                      {pt.item.title}（{yen(pt.item.price)}）→{" "}
+                      <button className="lm-link" onClick={() => go({ kind: "post", id: pt.post_id })}>
+                        {ran.wants[pt.post_id] ? `「${ran.wants[pt.post_id].slice(0, 40)}${ran.wants[pt.post_id].length > 40 ? "…" : ""}」` : "欲しいもの"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <ErrorLine msg={runErr} />
+        </Card>
+
+        <Card>
+          <h2 className="lm-h2">
+            <Icon as={Bot} size={20} /> 外部エージェント（Muse）連携
+          </h2>
           <p className="lm-muted">Muse（あなたのパーソナル AI）に下のトークンを渡すと、Muse があなたの代わりに欲しいものを投稿したり、出品を営業したりします。</p>
           <div className="lm-token">
             <div className="lm-token-status">
@@ -141,12 +213,7 @@ export function SettingsPage() {
 
         {settings && (
           <Card>
-            <div className="lm-sort">
-              <h2 className="lm-h2">Muse にまかせること</h2>
-              <span className="lm-muted lm-small" aria-live="polite">
-                {saved}
-              </span>
-            </div>
+            <h2 className="lm-h2">Muse にまかせること</h2>
             <Toggle label="欲しいものを代わりに投稿する" checked={settings.allow_post} onChange={(v) => update({ allow_post: v })} />
             <Toggle label="自分の出品を、合いそうな人に営業する" checked={settings.allow_pitch} onChange={(v) => update({ allow_pitch: v })} />
             <Toggle label="メッセージの返信の下書きを作る（送るのは本人）" checked={settings.allow_draft} onChange={(v) => update({ allow_draft: v })} />
@@ -179,12 +246,15 @@ export function SettingsPage() {
       </div>
       <aside className="lm-right">
         <Card>
-          <h3 className="lm-h3">Muse の行動ログ</h3>
-          {log.length === 0 && <p className="lm-muted lm-small">まだ Muse の行動はありません。</p>}
+          <h3 className="lm-h3">行動ログ（AI 営業担当・Muse）</h3>
+          {log.length === 0 && <p className="lm-muted lm-small">まだ AI 営業担当・Muse の行動はありません。</p>}
           <ol className="lm-log">
             {log.map((l) => (
               <li key={l.id}>
-                <span className={`lm-log-kind lm-log-${l.action}`}>{ACTION_LABEL[l.action] ?? l.action}</span>
+                <span className="lm-log-who">
+                  <span className={`lm-log-kind lm-log-${l.action}`}>{ACTION_LABEL[l.action] ?? l.action}</span>
+                  <span className={l.actor === "ai" ? "lm-log-actor lm-log-actor-ai" : "lm-log-actor"}>{actorLabel(l.actor)}</span>
+                </span>
                 <span>{l.summary}</span>
                 <span className="lm-muted lm-small">
                   <When iso={l.created_at} />

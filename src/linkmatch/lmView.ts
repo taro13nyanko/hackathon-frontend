@@ -1,6 +1,6 @@
 // LinkMatch の表示の決まり（画面を使わない部分）。tests/linkmatch.test.ts で確かめる。
 // node:test が型だけ取り除いて読めるよう、ここでは値を import しない。
-import type { ConnectionState, FeedPost, Pitch } from "./lmApi";
+import type { AgentSettings, ConnectionState, FeedPost, Pitch } from "./lmApi";
 
 export type Service = "garden" | "linkmatch";
 export const SERVICE_KEY = "service";
@@ -94,8 +94,9 @@ export function connectButton(state: ConnectionState | undefined): { label: stri
   }
 }
 
-// 「Muse が代理で投稿」か「本人による投稿」
+// 「AI 営業担当」「Muse が代理で投稿」か「本人による投稿」
 export function viaLabel(via: string, kind: "post" | "pitch"): string {
+  if (via === "ai") return kind === "pitch" ? "AI 営業担当が営業" : "AI 営業担当";
   if (via === "muse") return "Muse が代理で投稿";
   return kind === "pitch" ? "本人による営業" : "本人による投稿";
 }
@@ -104,4 +105,41 @@ export function viaLabel(via: string, kind: "post" | "pitch"): string {
 export function maskToken(token: string): string {
   if (token.length <= 9) return "•".repeat(token.length);
   return `${token.slice(0, 5)}${"•".repeat(24)}${token.slice(-4)}`;
+}
+
+// AI 営業担当の営業を投稿に足す。同じ営業（id）・同じ商品は二重にしない。古い順（id 順）に並べ、件数も足した分だけ増やす
+export function mergePitches<P extends Pick<FeedPost, "pitch_count" | "pitches">>(post: P, add: Pitch[]): P {
+  const ids = new Set(post.pitches.map((p) => p.id));
+  const items = new Set(post.pitches.map((p) => p.item.id));
+  const fresh: Pitch[] = [];
+  for (const p of add) {
+    if (ids.has(p.id) || items.has(p.item.id)) continue;
+    ids.add(p.id);
+    items.add(p.item.id);
+    fresh.push(p);
+  }
+  if (!fresh.length) return post;
+  const pitches = [...post.pitches, ...fresh].sort((a, b) => a.id.localeCompare(b.id));
+  return { ...post, pitches, pitch_count: post.pitch_count + fresh.length };
+}
+
+// 投稿直後の AI 営業担当の結果の1行
+export function aiMatchLine(n: number): string {
+  return n > 0 ? `AI 営業担当から ${n} 件の営業が届きました` : "いまは合う出品が見つかりませんでした";
+}
+
+// 「今すぐ AI に営業させる」の結果の1行
+export function aiRunLine(n: number): string {
+  return n > 0 ? `AI 営業担当が ${n} 件営業しました` : "いまは営業できる欲しいものが見つかりませんでした";
+}
+
+// フィードの「AI 営業担当をオンにすると…」を出すか：まだ設定を保存したことがなく、オフで、「あとで」を押していない
+export function showAiBanner(s: Pick<AgentSettings, "ai_auto_pitch" | "updated_at"> | null | undefined, dismissed: boolean): boolean {
+  return !!s && !dismissed && s.updated_at === null && !s.ai_auto_pitch;
+}
+export const aiBannerKey = (userId: string) => `lm-ai-banner-later:${userId}`;
+
+// 行動ログの「誰が」（actor が無い古い行は Muse）
+export function actorLabel(actor: string | undefined): string {
+  return actor === "ai" ? "AI 営業担当" : "Muse";
 }

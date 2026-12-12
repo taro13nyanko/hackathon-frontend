@@ -1,4 +1,4 @@
-import { Bot, Box, ImageOff, Star } from "lucide-react";
+import { Bot, Box, ImageOff, Sparkles, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { imageUrl } from "../api";
 import { Icon } from "../Icon";
@@ -23,10 +23,12 @@ export function Avatar({ name, size = "md", onClick }: { name: string; size?: "s
   );
 }
 
-// 「Muse が代理で投稿」（緑）／「本人による〜」（灰）
+// 「AI 営業担当」（紫）／「Muse が代理で投稿」（緑）／「本人による〜」（灰）
 export function ViaBadge({ via, kind }: { via: Via; kind: "post" | "pitch" }) {
+  const cls = via === "ai" ? "lm-badge lm-badge-ai" : via === "muse" ? "lm-badge lm-badge-muse" : "lm-badge";
   return (
-    <span className={via === "muse" ? "lm-badge lm-badge-muse" : "lm-badge"}>
+    <span className={cls}>
+      {via === "ai" && <Icon as={Sparkles} size={14} />}
       {via === "muse" && <Icon as={Bot} size={14} />}
       {viaLabel(via, kind)}
     </span>
