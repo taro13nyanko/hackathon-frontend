@@ -135,6 +135,29 @@ export function nearQuery(query: string, it: Pick<Item, "title" | "description">
   return q.size > 0 && overlap(q, bigrams(`${it.title} ${it.description}`)) > 0;
 }
 
+// relatedToQuery は検索語と関係がある商品か。語を共有する（nearQuery）か、検索語と同じカテゴリ（本・食器…）なら関係あり。
+// 検索0件のおすすめは、これに当たる物だけを出す（「プログラミング 教材」でマグカップを出さない。本人の指摘 2026-12-12）。
+export function relatedToQuery(query: string, it: Pick<Item, "title" | "description" | "tags">): boolean {
+  if (!query.trim()) return true;
+  // 検索語の語（空白で区切る。2文字以上）が、名前・説明・AI のタグにそのまま入っているか。
+  // 2文字の断片（「ング」など）が1つ重なるだけでは関係ありにしない（レビューの指摘 2026-12-12）
+  const text = `${it.title} ${it.description} ${(it.tags ?? []).join(" ")}`.toLowerCase();
+  const tokens = query.toLowerCase().split(/[\s　]+/).filter((t) => [...t].length >= 2);
+  if (tokens.some((t) => text.includes(t))) return true;
+  if (titleSimilarity(query, it.title) >= 0.3) return true;
+  const qc = categoryOf(query);
+  return qc !== null && categoryOf(it.title, it.description) === qc;
+}
+
+// searchRecs は検索0件のときのおすすめ。検索語に関係ある物だけ（無ければ空。数合わせに関係ない物を出さない）。
+export function searchRecs(input: RecInput, query: string, limit: number): Rec[] {
+  if (limit <= 0) return [];
+  if (!query.trim()) return recommend(input, limit);
+  return recommend({ ...input, query }, 1000)
+    .filter((r) => relatedToQuery(query, r.item))
+    .slice(0, limit);
+}
+
 // ---- 除外：おすすめに出してよい商品か ----
 // 公開中（moderation_status が ok）の出品だけ。売り切れ・自分の出品・確認中・非公開・見本データ（出品者なし＝買えない）・
 // 指定された商品は出さない（設計書 §2.1「確認中／非公開は出さない」。ホーム・検索0件・詳細・つぎはこれのすべてに効く）。

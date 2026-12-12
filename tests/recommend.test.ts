@@ -13,6 +13,7 @@ import {
   nearQuery,
   recommend,
   rememberSeen,
+  searchRecs,
   similarTo,
   titleSimilarity,
   type Rec,
@@ -502,4 +503,21 @@ test("購入完了と同じ呼び方（excludeIds 付き・3件）でも、確�
   const got = ids(recommend(input({ items, viewerId: "viewer", excludeIds: ["bought"] }), 3));
   assert.deepEqual(got, ["a"]);
   assert.ok(!got.includes("b") && !got.includes("c"), "分からない値は出さない側に倒れる");
+});
+
+test("検索0件のおすすめ：検索語に関係ない物は、前に見た商品に近くても出さない", () => {
+  const book = mk("book", { title: "プログラミング入門 教科書" });
+  const mug = mk("mug", { title: "マグカップ 2個セット" });
+  const mug2 = mk("mug2", { title: "マグカップ 2個セット", price: 450 });
+  const recs = searchRecs(input({ items: [book, mug, mug2], seenTitles: ["マグカップ 2個セット"] }), "プログラミング 教材", 4);
+  assert.deepEqual(recs.map((r) => r.item.id), ["book"]);
+  assert.deepEqual(searchRecs(input({ items: [mug, mug2], seenTitles: ["マグカップ"] }), "プログラミング 教材", 4), [], "関係ある物が無ければ空");
+  assert.equal(searchRecs(input({ items: [book, mug] }), "", 4).length, 2, "検索語が無ければ通常のおすすめ");
+});
+
+test("検索0件のおすすめ：2文字の断片が重なるだけ（ング）では関係ありにしない", () => {
+  const ring = mk("ring", { title: "リング ノート" });
+  const book = mk("book", { title: "Python プログラミング 入門" });
+  const recs = searchRecs(input({ items: [ring, book] }), "プログラミング 教材", 4);
+  assert.deepEqual(recs.map((r) => r.item.id), ["book"]);
 });

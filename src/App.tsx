@@ -29,6 +29,7 @@ import {
   ApiError,
   ProhibitedError,
   askItem,
+  generateMissingPhotos,
   listAdminItems,
   listMyLikes,
   moderateItem,
@@ -44,6 +45,7 @@ import {
 } from "./api";
 import { splitAnswer, sourceKindText } from "./answer";
 import { useAuth } from "./auth";
+import { AvatarFace, AvatarPicker, MyAvatarEditor } from "./MemberAvatar";
 import { patchLike, toggleLike, type LikeState } from "./likes";
 import { categoryLabels, moderationNote } from "./moderation";
 import { NO_RANGE, isFiltered, nextSearch, priceRangeLabel, type PriceRange, type SearchEvent } from "./search";
@@ -138,7 +140,7 @@ import {
   unreadTotal,
 } from "./pages";
 import { normalizePriceInput, parsePrice, priceError } from "./sell";
-import { detailRecs, loadSeenTitles, nearQuery, recommend, rememberSeen, type Rec, type RecInput } from "./recommend";
+import { detailRecs, loadSeenTitles, nearQuery, recommend, rememberSeen, searchRecs as searchRecsFor, type Rec, type RecInput } from "./recommend";
 import "./App.css";
 
 // 3D 模型の表示（three.js は大きいので、使うときだけ読み込む）
@@ -419,7 +421,7 @@ export default function App({ onSwitchService }: { onSwitchService?: () => void 
   const boughtId = view.kind === "bought" ? view.item.id : "";
   const homeRecs = useMemo(() => (recsReady && viewKind === "list" ? recommend(recBase, 4) : []), [recsReady, viewKind, recBase]);
   const searchRecs = useMemo(
-    () => (recsReady && viewKind === "search" ? recommend({ ...recBase, query: searchQ }, 4) : []),
+    () => (recsReady && viewKind === "search" ? searchRecsFor(recBase, searchQ, 4) : []),
     [recsReady, viewKind, recBase, searchQ],
   );
   const boughtRecs = useMemo(
@@ -593,6 +595,7 @@ export default function App({ onSwitchService }: { onSwitchService?: () => void 
                     title={q && searchRecs.some((r) => nearQuery(q, r.item)) ? `「${q}」に近いおすすめ` : "あなたへのおすすめ"}
                     sub={recSubText(searchRecs.map((r) => r.reason.kind))}
                     recs={searchRecs}
+                    hideEmpty={!!q}
                     {...recRail}
                     onOpen={(id) => go({ kind: "detail", id, from: "search" })}
                     onLike={patchAll}
@@ -1084,6 +1087,14 @@ function RecRail({
 // photoFirst：おすすめでは「商品そのもの」を見せたいので、写真 → 模型の順にする
 function Thumb({ item, className = "thumb", photoFirst = false }: { item: Item; className?: string; photoFirst?: boolean }) {
   const id = photoFirst ? item.photo_image_id || item.figure_image_id : item.figure_image_id || item.photo_image_id;
+  // AI が描いた写真には「AI 生成」の札（本物の写真と見分けがつくように）
+  if (id && item.photo_ai && id === item.photo_image_id)
+    return (
+      <span className={`${className} ai-photo-wrap`}>
+        <img className={`${className} img`} src={imageUrl(id)} alt="" loading="lazy" />
+        <span className="ai-photo-badge">AI 生成</span>
+      </span>
+    );
   if (id) return <img className={`${className} img`} src={imageUrl(id)} alt="" loading="lazy" />;
   return (
     <div className={className} aria-hidden>
@@ -1115,6 +1126,7 @@ function Welcome({
 }) {
   const { register } = useAuth();
   const [name, setName] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const needsProfile = status === "needsProfile";
@@ -1124,7 +1136,7 @@ function Welcome({
     setBusy(true);
     setError("");
     try {
-      await register(name.trim());
+      await register(name.trim(), avatarFile);
       onDone(name.trim());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -1191,13 +1203,8 @@ function Welcome({
                 />
               </label>
               <div className="avatar-preview">
-                <span className="muted">アバターのプレビュー</span>
-                <span className="avatar-row">
-                  <span className="avatar big" aria-hidden>
-                    {initialOf(name)}
-                  </span>
-                  <span>アバター: {name.trim() ? initialOf(name) : "（表示名の最初の1文字）"}</span>
-                </span>
+                <span className="muted">アバター（画像を選ばなければ、表示名の最初の1文字）</span>
+                <AvatarPicker name={name} file={avatarFile} onFile={setAvatarFile} />
               </div>
               {error && <ErrText msg={error} />}
               <button className="primary big-btn" disabled={!needsProfile || busy || !name.trim()}>
@@ -1968,7 +1975,7 @@ function ItemDetail({
               {likeMsg && <p className="muted">{likeMsg}</p>}
               <p className="seller">
                 <span className="avatar" aria-hidden>
-                  {item.seller ? initialOf(item.seller.display_name) : "見"}
+                  {item.seller ? <AvatarFace id={item.seller.id} name={item.seller.display_name} /> : "見"}
                 </span>
                 出品者 {sellerName(item)}
               </p>
@@ -1990,6 +1997,14 @@ function ItemDetail({
               )}
               <h2>商品説明</h2>
               <p className="desc">{item.description || "（説明なし）"}</p>
+              {item.tags && item.tags.length > 0 && (
+                <ul className="item-tags" aria-label="AI がつけたタグ">
+                  {item.tags.map((t) => (
+                    <li key={t}>#{t}</li>
+                  ))}
+                  <li className="item-tags-note">AI が自動でつけたタグ</li>
+                </ul>
+              )}
               <div className="buy">
                 {/* スマホでは画面の下に固定（下部タブの上） */}
                 <div className={canBuy ? "buy-bar" : ""}>
@@ -2281,7 +2296,7 @@ function BuyConfirm({ item, onDone, onCancel }: { item: Item; onDone: (item: Ite
               <p className="title">{item.title}</p>
               <p className="seller">
                 <span className="avatar" aria-hidden>
-                  {item.seller ? initialOf(item.seller.display_name) : "見"}
+                  {item.seller ? <AvatarFace id={item.seller.id} name={item.seller.display_name} /> : "見"}
                 </span>
                 出品者 {sellerName(item)}
               </p>
@@ -2475,9 +2490,7 @@ function MyPage({
     <section className="mypage">
       <div className="panel my-profile">
         <div className="my-who">
-          <span className="avatar huge" aria-hidden>
-            {initialOf(name)}
-          </span>
+          <MyAvatarEditor />
           <div className="my-name">
             <h1>{name || "マイページ"}</h1>
             <CountChips counts={counts} />
@@ -3155,7 +3168,7 @@ function Chat({
       </button>
       <p className="chat-with">
         <span className="avatar" aria-hidden>
-          {initialOf(conv.partner.display_name)}
+          <AvatarFace id={conv.partner.id} name={conv.partner.display_name} />
         </span>
         {conv.partner.display_name}さんとのやりとり
       </p>
@@ -3192,7 +3205,7 @@ function Chat({
             <div key={m.id} className={me ? "msg me" : "msg"}>
               {!me && (
                 <span className="avatar small-avatar" aria-hidden>
-                  {initialOf(conv.partner.display_name)}
+                  <AvatarFace id={conv.partner.id} name={conv.partner.display_name} />
                 </span>
               )}
               <div className="msg-body">
@@ -3235,6 +3248,40 @@ function Chat({
 }
 
 // ---- 管理（AI が「要確認」にした出品・非公開にした出品を、管理者が見て決める） ----
+// 写真の無い商品に AI で写真を描く（10件ずつ。描いた写真には「AI 生成」の札が付く）
+function AdminPhotoTool() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const r = await generateMissingPhotos(10);
+      const failed = r.results.filter((x) => x.status === "failed");
+      setMsg(
+        r.results.length === 0
+          ? "写真の無い商品はもうありません"
+          : `${r.generated}件に写真をつけました${failed.length ? `（失敗 ${failed.length}件: ${[...new Set(failed.map((f) => f.reason))].join("、")}）` : ""}。続けるにはもう一度押してください`,
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="panel admin-photo-tool">
+      <button type="button" className="primary" onClick={run} disabled={busy}>
+        {busy ? "AI が写真を描いています…（1分ほど）" : "写真の無い商品に AI で写真をつける（10件）"}
+      </button>
+      {msg && <OkText msg={msg} />}
+      {err && <ErrText msg={err} />}
+    </div>
+  );
+}
+
 function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [tab, setTab] = useState<"review" | "hidden">("review");
   const [items, setItems] = useState<Item[] | null>(null);
@@ -3287,6 +3334,7 @@ function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
     <section>
       <h1>管理</h1>
       <p className="muted">AI が出品時に「迷う」と判断した商品です。内容を見て、問題なければ公開のまま、だめなら非公開にしてください。</p>
+      <AdminPhotoTool />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "review"} className={tab === "review" ? "on" : ""} onClick={() => switchTab("review")}>
           要確認{tab === "review" && items && `（${items.length}）`}

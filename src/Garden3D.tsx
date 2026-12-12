@@ -164,9 +164,12 @@ export default function Garden3D({ entries, time, selectedId, onSelect, onMove, 
       holder.position.y = 0.1;
       holder.rotation.y = (i % 2 ? -1 : 1) * 0.25; // 少しずつ向きを変えて、並べた感じを減らす
       const height = ((model.userData.size as THREE.Vector3 | undefined)?.y ?? 2.4) * FIG_SCALE;
-      const tag = nameTag(e.title, e.tag, !!e.isNew);
-      tag.position.y = 0.1 + height + 0.22; // 模型の頭の上（回しても隠れない）
-      base.add(pedestal(TAG_COLOR[e.tag]), holder, tag);
+      base.add(pedestal(TAG_COLOR[e.tag]), holder);
+      if (SHOW_NAME_TAGS) {
+        const tag = nameTag(e.title, e.tag, !!e.isNew);
+        tag.position.y = 0.1 + height + 0.22; // 模型の頭の上（回しても隠れない）
+        base.add(tag);
+      }
       if (e.isNew) base.add(sparkles(height, tickers, i));
       base.traverse((o) => (o.userData.itemId = e.id));
       garden.add(base);
@@ -766,6 +769,10 @@ function sparkles(height: number, tickers: Ticker[], seed: number) {
   });
   return g;
 }
+
+// 模型の頭の上の名札を出すか。既定は出さない（模型だけを見せる。本人の指示 2026-12-12）。
+// 売った・買った・出品中は台座の色で分かり、商品名は模型をタップすると出る。
+const SHOW_NAME_TAGS = false;
 
 // 模型の頭の上の名札（売った/買った/出品中＋商品名、新しい模型には NEW）
 function nameTag(title: string, tag: GardenEntry["tag"], isNew: boolean) {

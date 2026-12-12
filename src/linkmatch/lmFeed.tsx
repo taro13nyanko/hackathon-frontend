@@ -147,7 +147,7 @@ function MeCard({ refreshKey = 0 }: { refreshKey?: number }) {
   return (
     <Card className="lm-mecard">
       <div className="lm-cover" aria-hidden />
-      <Avatar name={me.display_name} size="lg" onClick={() => go({ kind: "profile", id: me.id })} />
+      <Avatar id={me.id} name={me.display_name} size="lg" onClick={() => go({ kind: "profile", id: me.id })} />
       <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: me.id })}>
         {me.display_name}
       </button>
@@ -342,7 +342,7 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
       </div>
       <form onSubmit={submit}>
         <div className="lm-composer-row">
-          {me && <Avatar name={me.display_name} />}
+          {me && <Avatar id={me.id} name={me.display_name} />}
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -453,7 +453,7 @@ export function PostCard({ post, onChange, detail = false, aiNote }: { post: Fee
   return (
     <article className="lm-card lm-post">
       <header className="lm-post-head">
-        <Avatar name={post.author.display_name} onClick={() => go({ kind: "profile", id: post.author.id })} />
+        <Avatar id={post.author.id} name={post.author.display_name} onClick={() => go({ kind: "profile", id: post.author.id })} />
         <div className="lm-post-who">
           <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: post.author.id })}>
             {post.author.display_name}
@@ -518,20 +518,19 @@ export function PostCard({ post, onChange, detail = false, aiNote }: { post: Fee
           }}
         />
       )}
-      {!detail && post.kind === "want" && post.pitches.length > 0 && (
-        <div className="lm-pitches">
-          <div className="lm-pitches-head">
-            <span>営業コメント（{post.pitch_count}件）</span>
-            {post.pitch_count > post.pitches.length && (
-              <button className="lm-link" onClick={() => go({ kind: "post", id: post.id })}>
-                すべて見る
-              </button>
-            )}
-          </div>
-          {post.pitches.map((pt) => (
-            <PitchRow key={pt.id} post={post} pitch={pt} />
-          ))}
-        </div>
+      {/* 営業はメッセージで届く（全員が見えるスレッドにはしない）。投稿した本人と営業した本人にだけ一言 */}
+      {!detail && post.kind === "want" && post.pitch_count > 0 && post.author.id === myId && (
+        <p className="lm-pitch-note">
+          <Icon as={MessageCircle} size={16} /> 営業 {post.pitch_count}件はメッセージに届いています
+          <button className="lm-link" onClick={() => go({ kind: "messages" })}>
+            メッセージを見る
+          </button>
+        </p>
+      )}
+      {!detail && post.kind === "want" && post.author.id !== myId && post.pitched_by_me && (
+        <p className="lm-pitch-note">
+          <Icon as={MessageCircle} size={16} /> あなたの営業はメッセージで届けました
+        </p>
       )}
     </article>
   );
@@ -592,7 +591,7 @@ function PitchRow({ post, pitch }: { post: FeedPost; pitch: Pitch }) {
   return (
     <div className="lm-pitch">
       <div className="lm-pitch-head">
-        <Avatar name={pitch.author.display_name} size="sm" onClick={() => go({ kind: "profile", id: pitch.author.id })} />
+        <Avatar id={pitch.author.id} name={pitch.author.display_name} size="sm" onClick={() => go({ kind: "profile", id: pitch.author.id })} />
         <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: pitch.author.id })}>
           {pitch.author.display_name}
         </button>
@@ -723,7 +722,7 @@ function SuggestCard() {
       <ul className="lm-people">
         {list?.map((m) => (
           <li key={m.id}>
-            <Avatar name={m.display_name} size="sm" onClick={() => go({ kind: "profile", id: m.id })} />
+            <Avatar id={m.id} name={m.display_name} size="sm" onClick={() => go({ kind: "profile", id: m.id })} />
             <div>
               <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: m.id })}>
                 {m.display_name}

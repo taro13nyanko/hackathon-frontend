@@ -93,6 +93,8 @@ export type Item = {
   liked: boolean; // ログイン中の本人がいいね済みか（未ログインなら false）
   moderation_status: ModerationStatus; // ok／review（確認中）／hidden（非公開）
   moderation_reason: string; // 出品者本人と管理者にだけ入る。ほかの人には ""
+  tags?: string[]; // AI が出品時につけたタグ（メルカリのカテゴリ名）。無ければ [] か無し
+  photo_ai?: boolean; // 写真を AI が描いたか（出品者が写真を付けなかった商品）
 };
 export type ItemInput = { title: string; description: string; price: number; photo_image_id?: string };
 
@@ -114,6 +116,22 @@ export async function shrinkImage(file: File, max = 768): Promise<Blob> {
 }
 
 // uploadImage は画像を上げて ID を返す（ログイン＋表示名が必要）。
+// avatarUrl はその人のアバター画像（無ければ 404 → 画面は頭文字の丸）。v を変えると読み直す（自分が変えた直後）。
+export const avatarUrl = (memberId: string, v = "") =>
+  `${API_URL}/members/${encodeURIComponent(memberId)}/avatar${v ? `?v=${encodeURIComponent(v)}` : ""}`;
+
+// setAvatar は自分のアバターを決める（POST /images で上げた自分の画像の ID。"" で外す）。
+export async function setAvatar(imageId: string): Promise<void> {
+  const res = await authFetch("/me/avatar", { method: "PUT", body: JSON.stringify({ avatar_image_id: imageId }) });
+  if (!res.ok) throw new ApiError(`アバターの設定に失敗しました (HTTP ${res.status})`, res.status, await errorCode(res));
+}
+
+// uploadAvatar は画像を小さくして上げ、アバターにする。
+export async function uploadAvatar(file: File): Promise<void> {
+  const id = await uploadImage(await shrinkImage(file, 256));
+  await setAvatar(id);
+}
+
 export async function uploadImage(blob: Blob): Promise<string> {
   const res = await authFetch("/images", { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
   if (res.status === 400) throw new ApiError("この画像は使えません（JPEG・PNG・WebP、1.5MB まで）", 400, "invalid_input");
@@ -201,6 +219,14 @@ async function adminError(res: Response, fallback: string): Promise<ApiError> {
 }
 
 // listAdminItems は要確認（review）か非公開（hidden）の商品を新しい順に返す（100件まで）。
+// generateMissingPhotos は写真の無い商品に AI で写真を描く（管理者のみ。1回に limit 件まで、20 が上限）。
+export type PhotoResult = { item_id: string; title: string; status: "generated" | "skipped" | "failed"; reason?: string; image_id?: string };
+export async function generateMissingPhotos(limit = 10): Promise<{ generated: number; results: PhotoResult[] }> {
+  const res = await authFetch(`/admin/items/generate-photos?limit=${limit}`, { method: "POST" });
+  if (!res.ok) throw await adminError(res, "AI で写真をつくれませんでした");
+  return res.json();
+}
+
 export async function listAdminItems(status: "review" | "hidden"): Promise<Item[]> {
   const res = await authFetch(`/admin/items?status=${status}`);
   if (!res.ok) throw await adminError(res, "確認する商品を読めませんでした");

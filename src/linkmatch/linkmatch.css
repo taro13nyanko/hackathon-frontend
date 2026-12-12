@@ -133,10 +133,12 @@
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 6px 10px 4px;
-  min-width: 72px;
+  padding: 6px 8px 4px;
+  min-width: 64px;
   color: var(--lm-muted);
   font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap; /* 「出品・欲しいもの」「メッセージ」を折り返さない（折り返すと高さ 60px に収まらず見切れる） */
   height: 60px;
   justify-content: center;
 }
@@ -1413,6 +1415,9 @@
     background: none;
     border: 0;
     font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    min-width: 0;
     color: var(--lm-muted);
     padding: 4px 0;
   }
@@ -1420,3 +1425,11 @@
     color: var(--lm-accent);
   }
 }
+
+/* 営業はメッセージで届く：フィードの一言と、メッセージ欄の「AI のおすすめ営業」 */
+.lm-pitch-note { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; color: var(--lm-muted); font-size: 13px; }
+.lm-pitch-picks { margin: 8px 0 12px; padding: 10px; border-radius: 10px; background: var(--lm-accent-soft, #eef6f5); }
+.lm-pitch-picks-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; }
+.lm-pitch-picks ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lm-pitch-picks button { width: 100%; display: grid; gap: 2px; text-align: left; background: #fff; border: 1px solid var(--lm-line); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.lm-pitch-picks button:disabled { cursor: default; opacity: 0.7; }

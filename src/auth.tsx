@@ -8,7 +8,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase";
-import { getMe, registerMe, type Member } from "./api";
+import { getMe, registerMe, setAvatar, uploadAvatar, type Member } from "./api";
 
 type AuthState =
   | { status: "loading" }
@@ -21,7 +21,12 @@ type AuthValue = {
   error: string;
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  register: (displayName: string) => Promise<void>;
+  // avatar は任意。表示名の登録が済んだあとで上げる（画像の失敗で登録は取り消さない）
+  register: (displayName: string, avatar?: File | null) => Promise<void>;
+  // 自分のアバターを変える（null で外して頭文字に戻す）
+  changeAvatar: (file: File | null) => Promise<void>;
+  // 自分のアバターを変えた回（画像の URL に付けて読み直させる）
+  avatarVer: string;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -29,6 +34,7 @@ const AuthContext = createContext<AuthValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
   const [error, setError] = useState("");
+  const [avatarVer, setAvatarVer] = useState("");
 
   // Firebase のログイン状態が変わるたびに（再読み込み時も）、バックエンドに自分の情報を聞く
   useEffect(
@@ -68,10 +74,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError("");
       await signOut(auth);
     },
-    register: async (displayName: string) => {
+    register: async (displayName: string, avatar?: File | null) => {
       const me = await registerMe(displayName);
       setState({ status: "ready", me });
+      if (avatar) {
+        try {
+          await uploadAvatar(avatar);
+          setAvatarVer(String(Date.now()));
+        } catch {
+          setError("表示名は登録しました。アバター画像は設定できなかったので、設定からもう一度選んでください。");
+        }
+      }
     },
+    changeAvatar: async (file: File | null) => {
+      if (file) await uploadAvatar(file);
+      else await setAvatar("");
+      setError(""); // 登録のときの「アバターを設定できなかった」を消す
+      setAvatarVer(String(Date.now()));
+    },
+    avatarVer,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

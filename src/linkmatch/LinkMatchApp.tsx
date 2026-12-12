@@ -2,6 +2,7 @@ import { ArrowLeftRight, Home, MessageCircle, PlusSquare, Search, Settings, User
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { DISPLAY_NAME_MAX, getUnread, listMyItems, type Item, type Member } from "../api";
 import { useAuth } from "../auth";
+import { AvatarPicker } from "../MemberAvatar";
 import { Icon } from "../Icon";
 import { FeedPage, MinePage, PostPage } from "./lmFeed";
 import { MessagesPage } from "./lmMessages";
@@ -154,7 +155,7 @@ export default function LinkMatchApp({ onSwitch }: { onSwitch: () => void }) {
             </button>
             {me ? (
               <div className="lm-me">
-                <Avatar name={me.display_name} size="sm" onClick={() => go({ kind: "profile", id: me.id })} />
+                <Avatar id={me.id} name={me.display_name} size="sm" onClick={() => go({ kind: "profile", id: me.id })} />
                 <button className="lm-link lm-logout" onClick={() => void logout()}>
                   ログアウト
                 </button>
@@ -225,6 +226,7 @@ function Page({ view }: { view: LmView }) {
 function RegisterCard() {
   const { register } = useAuth();
   const [name, setName] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const submit = async (e: FormEvent) => {
@@ -232,7 +234,7 @@ function RegisterCard() {
     setBusy(true);
     setErr("");
     try {
-      await register(name.trim());
+      await register(name.trim(), avatarFile);
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -245,6 +247,7 @@ function RegisterCard() {
       <p className="lm-muted">表示名を決めてください（箱庭フリマと共通です）。</p>
       <form onSubmit={submit}>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={DISPLAY_NAME_MAX} placeholder="表示名" aria-label="表示名" required />
+        <AvatarPicker name={name} file={avatarFile} onFile={setAvatarFile} className="lm-avatar lm-avatar-lg" />
         <button className="lm-btn lm-btn-primary" disabled={busy || !name.trim()}>
           はじめる
         </button>
