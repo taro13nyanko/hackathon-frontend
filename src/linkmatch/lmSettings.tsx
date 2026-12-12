@@ -134,7 +134,7 @@ export function SettingsPage() {
               {saved?.where === "ai" ? saved.text : ""}
             </span>
           </div>
-          <p className="lm-muted">AI が合う欲しいものを見つけて、あなたの出品を営業します。購入とメッセージの送信はいつも本人です。</p>
+          <p className="lm-muted">AI が合う欲しいものを見つけて、あなたの出品を営業します。購入の確定はいつも本人です。</p>
           {settings && <Toggle label="AI 営業担当に自動で営業させる" checked={settings.ai_auto_pitch} onChange={(v) => update({ ai_auto_pitch: v }, "ai")} />}
           <p className="lm-muted lm-small">1日の上限・受け渡し場所・予算を超えてよい幅は、下の「Muse にまかせること」と同じ設定を使います。</p>
           <div className="lm-row-actions">
@@ -257,7 +257,7 @@ export function SettingsPage() {
             </label>
             <p className="lm-note">
               <Icon as={ShieldCheck} size={16} />
-              購入・支払いの確定と、メッセージの送信は必ず本人が行います。Muse にはできません。
+              購入・支払いの確定は必ず本人が行います。Muse にはできません。
             </p>
           </Card>
         )}

@@ -1,7 +1,7 @@
 // LinkMatch の表示の決まり（src/linkmatch/lmView.ts）の単体テスト。実行：npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorLabel, aiBannerKey, budgetLabel, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
+import { BUDGET_INPUT_MAX, TAGS_INPUT_MAX, actorLabel, aiBannerKey, budgetLabel, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
 import type { Pitch } from "../src/linkmatch/lmApi.ts";
 
 const pitch = (id: string, price: number, status: "on_sale" | "sold" = "on_sale"): Pitch => ({
@@ -131,4 +131,16 @@ test("自分の営業の予算の札：予算なしは出さない・以内・�
   assert.deepEqual(budgetLabel(797, 1000), { text: "予算 ¥1,000 以内", over: false });
   assert.deepEqual(budgetLabel(1000, 1000), { text: "予算 ¥1,000 以内", over: false });
   assert.deepEqual(budgetLabel(1500, 1000), { text: "予算 ¥1,000 を超え", over: true });
+});
+
+test("予算の欄に、上限の金額をいちばん長く書いた形が入る", () => {
+  const longest = "¥9,999,999円";
+  assert.ok(longest.length <= BUDGET_INPUT_MAX);
+  assert.equal(parseBudget(longest), 9_999_999);
+});
+
+test("タグの欄に、20文字のタグ5つが # と空白付きで入る", () => {
+  const five = Array.from({ length: 5 }, (_, i) => "#" + String(i).repeat(20)).join(" ");
+  assert.ok(five.length <= TAGS_INPUT_MAX);
+  assert.equal(parseTags(five).length, 5);
 });
