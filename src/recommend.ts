@@ -139,9 +139,12 @@ export function nearQuery(query: string, it: Pick<Item, "title" | "description">
 // 検索0件のおすすめは、これに当たる物だけを出す（「プログラミング 教材」でマグカップを出さない。本人の指摘 2026-12-12）。
 export function relatedToQuery(query: string, it: Pick<Item, "title" | "description" | "tags">): boolean {
   if (!query.trim()) return true;
-  if (nearQuery(query, it)) return true;
-  // AI がつけたタグ（メルカリのカテゴリ名）も見る
-  if (it.tags?.length && nearQuery(query, { title: it.tags.join(" "), description: "" })) return true;
+  // 検索語の語（空白で区切る。2文字以上）が、名前・説明・AI のタグにそのまま入っているか。
+  // 2文字の断片（「ング」など）が1つ重なるだけでは関係ありにしない（レビューの指摘 2026-12-12）
+  const text = `${it.title} ${it.description} ${(it.tags ?? []).join(" ")}`.toLowerCase();
+  const tokens = query.toLowerCase().split(/[\s　]+/).filter((t) => [...t].length >= 2);
+  if (tokens.some((t) => text.includes(t))) return true;
+  if (titleSimilarity(query, it.title) >= 0.3) return true;
   const qc = categoryOf(query);
   return qc !== null && categoryOf(it.title, it.description) === qc;
 }

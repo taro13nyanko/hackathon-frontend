@@ -94,6 +94,7 @@ export type Item = {
   moderation_status: ModerationStatus; // ok／review（確認中）／hidden（非公開）
   moderation_reason: string; // 出品者本人と管理者にだけ入る。ほかの人には ""
   tags?: string[]; // AI が出品時につけたタグ（メルカリのカテゴリ名）。無ければ [] か無し
+  photo_ai?: boolean; // 写真を AI が描いたか（出品者が写真を付けなかった商品）
 };
 export type ItemInput = { title: string; description: string; price: number; photo_image_id?: string };
 
@@ -218,6 +219,14 @@ async function adminError(res: Response, fallback: string): Promise<ApiError> {
 }
 
 // listAdminItems は要確認（review）か非公開（hidden）の商品を新しい順に返す（100件まで）。
+// generateMissingPhotos は写真の無い商品に AI で写真を描く（管理者のみ。1回に limit 件まで、20 が上限）。
+export type PhotoResult = { item_id: string; title: string; status: "generated" | "skipped" | "failed"; reason?: string; image_id?: string };
+export async function generateMissingPhotos(limit = 10): Promise<{ generated: number; results: PhotoResult[] }> {
+  const res = await authFetch(`/admin/items/generate-photos?limit=${limit}`, { method: "POST" });
+  if (!res.ok) throw await adminError(res, "AI で写真をつくれませんでした");
+  return res.json();
+}
+
 export async function listAdminItems(status: "review" | "hidden"): Promise<Item[]> {
   const res = await authFetch(`/admin/items?status=${status}`);
   if (!res.ok) throw await adminError(res, "確認する商品を読めませんでした");

@@ -29,6 +29,7 @@ import {
   ApiError,
   ProhibitedError,
   askItem,
+  generateMissingPhotos,
   listAdminItems,
   listMyLikes,
   moderateItem,
@@ -1086,6 +1087,14 @@ function RecRail({
 // photoFirst：おすすめでは「商品そのもの」を見せたいので、写真 → 模型の順にする
 function Thumb({ item, className = "thumb", photoFirst = false }: { item: Item; className?: string; photoFirst?: boolean }) {
   const id = photoFirst ? item.photo_image_id || item.figure_image_id : item.figure_image_id || item.photo_image_id;
+  // AI が描いた写真には「AI 生成」の札（本物の写真と見分けがつくように）
+  if (id && item.photo_ai && id === item.photo_image_id)
+    return (
+      <span className={`${className} ai-photo-wrap`}>
+        <img className={`${className} img`} src={imageUrl(id)} alt="" loading="lazy" />
+        <span className="ai-photo-badge">AI 生成</span>
+      </span>
+    );
   if (id) return <img className={`${className} img`} src={imageUrl(id)} alt="" loading="lazy" />;
   return (
     <div className={className} aria-hidden>
@@ -3239,6 +3248,40 @@ function Chat({
 }
 
 // ---- 管理（AI が「要確認」にした出品・非公開にした出品を、管理者が見て決める） ----
+// 写真の無い商品に AI で写真を描く（10件ずつ。描いた写真には「AI 生成」の札が付く）
+function AdminPhotoTool() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const r = await generateMissingPhotos(10);
+      const failed = r.results.filter((x) => x.status === "failed");
+      setMsg(
+        r.results.length === 0
+          ? "写真の無い商品はもうありません"
+          : `${r.generated}件に写真をつけました${failed.length ? `（失敗 ${failed.length}件: ${[...new Set(failed.map((f) => f.reason))].join("、")}）` : ""}。続けるにはもう一度押してください`,
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="panel admin-photo-tool">
+      <button type="button" className="primary" onClick={run} disabled={busy}>
+        {busy ? "AI が写真を描いています…（1分ほど）" : "写真の無い商品に AI で写真をつける（10件）"}
+      </button>
+      {msg && <OkText msg={msg} />}
+      {err && <ErrText msg={err} />}
+    </div>
+  );
+}
+
 function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [tab, setTab] = useState<"review" | "hidden">("review");
   const [items, setItems] = useState<Item[] | null>(null);
@@ -3291,6 +3334,7 @@ function AdminPage({ onOpen }: { onOpen: (id: string) => void }) {
     <section>
       <h1>管理</h1>
       <p className="muted">AI が出品時に「迷う」と判断した商品です。内容を見て、問題なければ公開のまま、だめなら非公開にしてください。</p>
+      <AdminPhotoTool />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "review"} className={tab === "review" ? "on" : ""} onClick={() => switchTab("review")}>
           要確認{tab === "review" && items && `（${items.length}）`}

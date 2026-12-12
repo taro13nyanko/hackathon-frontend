@@ -14,6 +14,7 @@ export type ItemCard = {
   photo_image_id: string;
   figure_image_id: string;
   has_figure: boolean;
+  photo_ai?: boolean; // 写真を AI が描いたか
 };
 
 export type Pitch = {
@@ -119,6 +120,7 @@ const MESSAGES: Record<string, string> = {
   pitch_exists: "この商品はもうこの投稿に営業済みです",
   own_post: "自分の投稿には営業できません",
   not_want: "営業できるのは「欲しいもの」の投稿だけです",
+  over_budget: "相手の予算（＋設定の超過の幅）を超える商品は営業できません",
   already_sold: "売り切れた商品は使えません",
   already_rated: "もう評価しました",
   not_sold: "まだ売れていない商品です",

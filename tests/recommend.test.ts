@@ -514,3 +514,10 @@ test("検索0件のおすすめ：検索語に関係ない物は、前に見た�
   assert.deepEqual(searchRecs(input({ items: [mug, mug2], seenTitles: ["マグカップ"] }), "プログラミング 教材", 4), [], "関係ある物が無ければ空");
   assert.equal(searchRecs(input({ items: [book, mug] }), "", 4).length, 2, "検索語が無ければ通常のおすすめ");
 });
+
+test("検索0件のおすすめ：2文字の断片が重なるだけ（ング）では関係ありにしない", () => {
+  const ring = mk("ring", { title: "リング ノート" });
+  const book = mk("book", { title: "Python プログラミング 入門" });
+  const recs = searchRecs(input({ items: [ring, book] }), "プログラミング 教材", 4);
+  assert.deepEqual(recs.map((r) => r.item.id), ["book"]);
+});

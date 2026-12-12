@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changeAvatar: async (file: File | null) => {
       if (file) await uploadAvatar(file);
       else await setAvatar("");
+      setError(""); // 登録のときの「アバターを設定できなかった」を消す
       setAvatarVer(String(Date.now()));
     },
     avatarVer,

@@ -64,9 +64,12 @@ export function When({ iso }: { iso: string }) {
 }
 
 // 商品の写真（無ければ印）
-export function Thumb({ item, size = 96 }: { item: Pick<ItemCard, "photo_image_id" | "title">; size?: number }) {
+export function Thumb({ item, size = 96 }: { item: Pick<ItemCard, "photo_image_id" | "title" | "photo_ai">; size?: number }) {
   return item.photo_image_id ? (
-    <img className="lm-thumb" src={imageUrl(item.photo_image_id)} alt="" width={size} height={size} loading="lazy" />
+    <span className="lm-thumb-wrap" style={{ width: size, height: size }}>
+      <img className="lm-thumb" src={imageUrl(item.photo_image_id)} alt="" width={size} height={size} loading="lazy" />
+      {item.photo_ai && <span className="ai-photo-badge">AI 生成</span>}
+    </span>
   ) : (
     <span className="lm-thumb lm-thumb-empty" style={{ width: size, height: size }} aria-hidden>
       <Icon as={ImageOff} />
