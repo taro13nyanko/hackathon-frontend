@@ -163,3 +163,9 @@ export const aiBannerKey = (userId: string) => `lm-ai-banner-later:${userId}`;
 export function actorLabel(actor: string | undefined): string {
   return actor === "ai" ? "AI 営業担当" : "Muse";
 }
+
+// 「自分の営業」の予算の札：相手の予算が無ければ出さない
+export function budgetLabel(price: number, budget: number): { text: string; over: boolean } | null {
+  if (!budget || budget <= 0) return null;
+  return price <= budget ? { text: `予算 ${yen(budget)} 以内`, over: false } : { text: `予算 ${yen(budget)} を超え`, over: true };
+}

@@ -1,7 +1,7 @@
 // LinkMatch の表示の決まり（src/linkmatch/lmView.ts）の単体テスト。実行：npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorLabel, aiBannerKey, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
+import { actorLabel, aiBannerKey, budgetLabel, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
 import type { Pitch } from "../src/linkmatch/lmApi.ts";
 
 const pitch = (id: string, price: number, status: "on_sale" | "sold" = "on_sale"): Pitch => ({
@@ -124,4 +124,11 @@ test("applyComposed：AI が返さなかった予算・タグ・場所は自分�
   assert.deepEqual(got, { body: "27インチのモニターを探しています。", budget: "15000", tags: "#モニター #家電", place: "本郷" });
   const capped = applyComposed({ ...cur, tags: "#a #b #c #d" }, { body: "x", budget: 0, tags: ["e", "f"], place: "" });
   assert.equal(capped.tags, "#a #b #c #d #e");
+});
+
+test("自分の営業の予算の札：予算なしは出さない・以内・超え", () => {
+  assert.equal(budgetLabel(500, 0), null);
+  assert.deepEqual(budgetLabel(797, 1000), { text: "予算 ¥1,000 以内", over: false });
+  assert.deepEqual(budgetLabel(1000, 1000), { text: "予算 ¥1,000 以内", over: false });
+  assert.deepEqual(budgetLabel(1500, 1000), { text: "予算 ¥1,000 を超え", over: true });
 });
