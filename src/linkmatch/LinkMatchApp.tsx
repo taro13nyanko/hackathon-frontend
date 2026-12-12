@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Home, MessageCircle, PlusSquare, Search, Settings, User, Users } from "lucide-react";
+import { ArrowLeftRight, Home, MessageCircle, PlusSquare, Search, Settings, User } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { DISPLAY_NAME_MAX, getUnread, listMyItems, type Item, type Member } from "../api";
 import { useAuth } from "../auth";
@@ -8,7 +8,7 @@ import { Icon } from "../Icon";
 import { FeedPage, MinePage, PostPage } from "./lmFeed";
 import { MessagesPage } from "./lmMessages";
 import { Avatar, ErrorLine, errText } from "./lmParts";
-import { NetworkPage, ProfilePage } from "./lmProfile";
+import { ProfilePage } from "./lmProfile";
 import { SettingsPage } from "./lmSettings";
 import "./linkmatch.css";
 
@@ -113,7 +113,6 @@ export default function LinkMatchApp({ onSwitch }: { onSwitch: () => void }) {
 
   const nav: { kind: LmView["kind"]; label: string; icon: typeof Home; to: () => LmView; login?: boolean }[] = [
     { kind: "feed", label: "ホーム", icon: Home, to: () => ({ kind: "feed" }) },
-    { kind: "network", label: "つながり", icon: Users, to: () => ({ kind: "network" }), login: true },
     { kind: "mine", label: "出品・欲しいもの", icon: PlusSquare, to: () => ({ kind: "mine" }), login: true },
     { kind: "messages", label: "メッセージ", icon: MessageCircle, to: () => ({ kind: "messages" }), login: true },
     { kind: "settings", label: "設定", icon: Settings, to: () => ({ kind: "settings" }), login: true },
@@ -227,8 +226,8 @@ function Page({ view }: { view: LmView }) {
       return <PostPage id={view.id} />;
     case "profile":
       return <ProfilePage id={view.id} />;
-    case "network":
-      return <NetworkPage />;
+    case "network": // つながる（友達申請）は外した。古いリンクで来たらホームを出す
+      return <FeedPage q="" />;
     case "mine":
       return <MinePage />;
     case "messages":

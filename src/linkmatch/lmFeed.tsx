@@ -19,14 +19,11 @@ import {
   getMyRating,
   getPost,
   getProfile,
-  getSuggestions,
-  connect,
   rateItem,
   setPostLike,
   PITCH_BODY_MAX,
   PLACE_MAX,
   POST_BODY_MAX,
-  type ConnMember,
   type FeedPost,
   type ItemCard,
   type Match,
@@ -118,7 +115,6 @@ export function FeedPage({ q }: { q: string }) {
       </div>
       <aside className="lm-right">
         {me && <MatchesCard />}
-        {me && <SuggestCard />}
         <HowCard />
       </aside>
     </div>
@@ -701,46 +697,6 @@ function MatchesCard() {
               <span className="lm-mini-title">{m.title}</span>
               <span className="lm-price">{yen(m.price)}</span>
               {m.reason && <span className="lm-muted lm-small">{m.reason}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-// 右の列：つながりのおすすめ
-function SuggestCard() {
-  const { go } = useLm();
-  const [list, setList] = useState<ConnMember[] | null>(null);
-  const [sent, setSent] = useState<Record<string, string>>({});
-  useEffect(() => {
-    getSuggestions().then(setList).catch(() => setList([]));
-  }, []);
-  if (list?.length === 0) return null;
-  return (
-    <Card>
-      <h3 className="lm-h3">つながりのおすすめ</h3>
-      <ul className="lm-people">
-        {list?.map((m) => (
-          <li key={m.id}>
-            <Avatar id={m.id} name={m.display_name} size="sm" onClick={() => go({ kind: "profile", id: m.id })} />
-            <div>
-              <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: m.id })}>
-                {m.display_name}
-              </button>
-              <div className="lm-muted lm-small">{m.reason || m.headline}</div>
-            </div>
-            <button
-              className="lm-btn lm-btn-outline lm-btn-sm"
-              disabled={!!sent[m.id]}
-              onClick={() =>
-                connect(m.id)
-                  .then((r) => setSent((s) => ({ ...s, [m.id]: r.state })))
-                  .catch(() => undefined)
-              }
-            >
-              {sent[m.id] === "connected" ? "つながりました" : sent[m.id] ? "申請済み" : "つながる"}
             </button>
           </li>
         ))}

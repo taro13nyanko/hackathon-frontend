@@ -1,4 +1,4 @@
-import { Bot, Eye, MapPin, Pencil, Star, Users } from "lucide-react";
+import { Bot, Eye, MapPin, Pencil, Star } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../Icon";
 import { useLm } from "./LinkMatchApp";
@@ -18,10 +18,10 @@ import {
   type Profile,
 } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, ItemCardView, MuseOn, When } from "./lmParts";
-import { connectButton, percent, ratingLabel } from "./lmView";
+import { percent, ratingLabel } from "./lmView";
 
 export function ProfilePage({ id }: { id: string }) {
-  const { myId, go, needLogin } = useLm();
+  const { myId, go } = useLm();
   const [p, setP] = useState<Profile | null>(null);
   const [err, setErr] = useState("");
   const [editing, setEditing] = useState(false);
@@ -35,16 +35,6 @@ export function ProfilePage({ id }: { id: string }) {
 
   if (!p) return <div className="lm-pad">{err ? <ErrorLine msg={err} /> : <p className="lm-muted">読み込み中…</p>}</div>;
 
-  const btn = connectButton(mine ? "self" : p.connection_state);
-  const onConnect = async () => {
-    if (needLogin()) return;
-    try {
-      const r = btn.action === "connect" ? await connect(id) : await disconnect(id);
-      setP({ ...p, connection_state: r.state, connection_count: (p.connection_count ?? 0) + (r.state === "connected" ? 1 : p.connection_state === "connected" ? -1 : 0) });
-    } catch (e) {
-      setErr(errText(e));
-    }
-  };
   const replaceWant = (w: FeedPost) => setP({ ...p, wants: p.wants.map((x) => (x.id === w.id ? w : x)) });
 
   return (
@@ -55,17 +45,11 @@ export function ProfilePage({ id }: { id: string }) {
           <div className="lm-profile-top">
             <Avatar id={p.member.id} name={p.member.display_name} size="xl" />
             <div className="lm-profile-actions">
-              {mine ? (
+              {mine && (
                 <button className="lm-btn lm-btn-outline" onClick={() => setEditing((v) => !v)}>
                   <Icon as={Pencil} size={16} />
                   プロフィールを編集
                 </button>
-              ) : (
-                btn.label && (
-                  <button className={btn.primary ? "lm-btn lm-btn-primary" : "lm-btn lm-btn-outline"} onClick={onConnect}>
-                    {btn.label}
-                  </button>
-                )
               )}
             </div>
           </div>
@@ -73,9 +57,6 @@ export function ProfilePage({ id }: { id: string }) {
           {p.headline && <p className="lm-headline">{p.headline}</p>}
           <div className="lm-profile-sub">
             {p.muse_connected && <MuseOn />}
-            <span className="lm-muted lm-small">
-              <Icon as={Users} size={14} /> つながり {p.connection_count ?? 0}人
-            </span>
             {mine && (
               <span className="lm-muted lm-small">
                 <Icon as={Eye} size={14} /> 今週のプロフィール閲覧 {p.profile_views_week ?? 0}
