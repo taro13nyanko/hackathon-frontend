@@ -93,6 +93,7 @@ export type Item = {
   liked: boolean; // ログイン中の本人がいいね済みか（未ログインなら false）
   moderation_status: ModerationStatus; // ok／review（確認中）／hidden（非公開）
   moderation_reason: string; // 出品者本人と管理者にだけ入る。ほかの人には ""
+  tags?: string[]; // AI が出品時につけたタグ（メルカリのカテゴリ名）。無ければ [] か無し
 };
 export type ItemInput = { title: string; description: string; price: number; photo_image_id?: string };
 

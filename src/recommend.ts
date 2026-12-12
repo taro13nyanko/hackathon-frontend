@@ -137,9 +137,11 @@ export function nearQuery(query: string, it: Pick<Item, "title" | "description">
 
 // relatedToQuery は検索語と関係がある商品か。語を共有する（nearQuery）か、検索語と同じカテゴリ（本・食器…）なら関係あり。
 // 検索0件のおすすめは、これに当たる物だけを出す（「プログラミング 教材」でマグカップを出さない。本人の指摘 2026-12-12）。
-export function relatedToQuery(query: string, it: Pick<Item, "title" | "description">): boolean {
+export function relatedToQuery(query: string, it: Pick<Item, "title" | "description" | "tags">): boolean {
   if (!query.trim()) return true;
   if (nearQuery(query, it)) return true;
+  // AI がつけたタグ（メルカリのカテゴリ名）も見る
+  if (it.tags?.length && nearQuery(query, { title: it.tags.join(" "), description: "" })) return true;
   const qc = categoryOf(query);
   return qc !== null && categoryOf(it.title, it.description) === qc;
 }

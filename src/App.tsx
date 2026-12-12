@@ -1991,6 +1991,14 @@ function ItemDetail({
               )}
               <h2>商品説明</h2>
               <p className="desc">{item.description || "（説明なし）"}</p>
+              {item.tags && item.tags.length > 0 && (
+                <ul className="item-tags" aria-label="AI がつけたタグ">
+                  {item.tags.map((t) => (
+                    <li key={t}>#{t}</li>
+                  ))}
+                  <li className="item-tags-note">AI が自動でつけたタグ</li>
+                </ul>
+              )}
               <div className="buy">
                 {/* スマホでは画面の下に固定（下部タブの上） */}
                 <div className={canBuy ? "buy-bar" : ""}>
