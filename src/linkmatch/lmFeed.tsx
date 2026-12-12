@@ -35,7 +35,7 @@ import {
   type SentPitch,
 } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, ItemCardView, MuseOn, Stars, ViaBadge, When } from "./lmParts";
-import { aiBannerKey, aiMatchLine, budgetLabel, aiRunLine, applyComposed, canDecide, canPolish, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
+import { BUDGET_INPUT_MAX, TAGS_INPUT_MAX, aiBannerKey, aiMatchLine, budgetLabel, aiRunLine, applyComposed, canDecide, canPolish, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
 
 // 投稿カードに出す AI 営業担当の状況（探している／結果／エラー）
 type AiNote = { text: string; error?: boolean };
@@ -384,12 +384,12 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
           {mode === "want" && (
             <label className="lm-mini">
               <Icon as={Wallet} size={14} />
-              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="numeric" readOnly={polishing} placeholder="予算（例：10000）" aria-label="予算" />
+              <input value={budget} onChange={(e) => setBudget(e.target.value)} maxLength={BUDGET_INPUT_MAX} inputMode="numeric" readOnly={polishing} placeholder="予算（例：10000）" aria-label="予算" />
             </label>
           )}
           <label className="lm-mini lm-mini-wide">
             <Icon as={Tag} size={14} />
-            <input value={tags} onChange={(e) => setTags(e.target.value)} readOnly={polishing} placeholder="タグ（例：#モニター #家電）" aria-label="タグ" />
+            <input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={TAGS_INPUT_MAX} readOnly={polishing} placeholder="タグ（例：#モニター #家電）" aria-label="タグ" />
           </label>
         </div>
         {tagList.length > 0 && (

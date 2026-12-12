@@ -17,6 +17,11 @@ export function yen(n: number): string {
   return `¥${Math.round(n).toLocaleString("ja-JP")}`;
 }
 
+// 予算の入力欄の文字数。上限 9,999,999 円をいちばん長く書いた「¥9,999,999円」が入る長さ
+export const BUDGET_INPUT_MAX = 12;
+// タグの入力欄の文字数。「#」＋20文字（サーバーの TagMax）＋区切りの空白 を5つ（TagsMax）入る長さ
+export const TAGS_INPUT_MAX = 5 * (20 + 2);
+
 // タグの入力（「#モニター 27インチ、駒場」のような1行）→ 配列。先頭の # を外し、空白・読点・カンマで区切り、重複を除いて max 個・各 maxLen 文字まで
 export function parseTags(input: string, max = 5, maxLen = 20): string[] {
   const out: string[] = [];
