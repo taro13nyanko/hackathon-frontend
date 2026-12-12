@@ -6,6 +6,7 @@ import {
   createItemError,
   ITEM_RULES,
   LIKE_MESSAGES,
+  PRICE_DOWN_MESSAGES,
   toApiError,
   VOICE_MESSAGES,
 } from "./apiErrors";
@@ -171,6 +172,15 @@ export async function createItem(input: ItemInput): Promise<CreatedItem> {
   const res = await authFetch("/items", { method: "POST", body: JSON.stringify(input) });
   if (!res.ok) throw createItemError(res.status, await readBody(res));
   return res.json();
+}
+
+// ---- 値下げ ----
+
+// lowerPrice は自分の出品中の商品の値段を下げる（出品者だけ・今より安い値段だけ）。下げた後の商品を返す
+export async function lowerPrice(itemId: string, price: number): Promise<Item> {
+  const res = await authFetch(`/items/${encodeURIComponent(itemId)}/price`, { method: "PUT", body: JSON.stringify({ price }) });
+  if (res.ok) return res.json();
+  throw toApiError(res.status, await errorCode(res), PRICE_DOWN_MESSAGES, "値下げできませんでした");
 }
 
 // ---- いいね ----

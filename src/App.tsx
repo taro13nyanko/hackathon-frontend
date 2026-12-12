@@ -32,6 +32,7 @@ import {
   generateMissingPhotos,
   listAdminItems,
   listMyLikes,
+  lowerPrice,
   moderateItem,
   setLike,
   voiceSearch,
@@ -139,7 +140,7 @@ import {
   unreadOf,
   unreadTotal,
 } from "./pages";
-import { normalizePriceInput, parsePrice, priceError } from "./sell";
+import { normalizePriceInput, parsePrice, priceDownError, priceError } from "./sell";
 import { detailRecs, loadSeenTitles, nearQuery, recommend, rememberSeen, searchRecs as searchRecsFor, type Rec, type RecInput } from "./recommend";
 import "./App.css";
 
@@ -2013,7 +2014,10 @@ function ItemDetail({
                       売り切れ
                     </button>
                   ) : mine ? (
-                    <p className="muted">あなたが出品した商品です</p>
+                    <>
+                      <p className="muted">あなたが出品した商品です</p>
+                      <PriceDownBox item={item} onDone={(it) => setItem((cur) => (cur ? { ...cur, price: it.price } : cur))} />
+                    </>
                   ) : state.status === "ready" ? (
                     <button className="primary" onClick={() => onBuy(item)}>
                       購入する
@@ -2809,6 +2813,72 @@ function Garden({
 }
 
 // ---- メッセージを始めるボタン（詳細・購入完了で使う） ----
+// ---- 値下げ（出品者本人・出品中だけ）：今より安い値段だけ送れる ----
+function PriceDownBox({ item, onDone }: { item: Item; onDone: (it: Item) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  if (item.status !== "on_sale") return null;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const msg = priceDownError(text, item.price, ITEM_RULES.priceMin, ITEM_RULES.priceMax);
+    if (msg) {
+      setError(msg);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const it = await lowerPrice(item.id, parsePrice(text) ?? 0);
+      onDone(it);
+      setDone(`¥${it.price.toLocaleString("ja-JP")} に値下げしました`);
+      setOpen(false);
+      setText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) {
+    return (
+      <div className="price-down">
+        <button className="ghost" onClick={() => { setOpen(true); setDone(""); }}>
+          値下げする
+        </button>
+        {done && <p className="muted">{done}</p>}
+      </div>
+    );
+  }
+  return (
+    <form className="price-down" onSubmit={submit}>
+      <label>
+        新しい値段（今は ¥{item.price.toLocaleString("ja-JP")}）
+        <input
+          value={text}
+          onChange={(e) => setText(normalizePriceInput(e.target.value))}
+          inputMode="numeric"
+          maxLength={8}
+          placeholder={String(Math.max(ITEM_RULES.priceMin, Math.floor(item.price * 0.9)))}
+          aria-label="新しい値段"
+          autoFocus
+        />
+      </label>
+      <div className="price-down-actions">
+        <button className="primary" disabled={busy || !text}>
+          {busy ? "値下げしています…" : "この値段に下げる"}
+        </button>
+        <button type="button" className="ghost" onClick={() => { setOpen(false); setError(""); }} disabled={busy}>
+          やめる
+        </button>
+      </div>
+      {error && <ErrText msg={error} />}
+    </form>
+  );
+}
+
 function StartChatButton({ itemId, onChat, label }: { itemId: string; onChat: (conv: Conversation) => void; label: string }) {
   // ラベルの前に吹き出しのアイコン（ヘッダー・下部タブの「メッセージ」と同じ）
   const [error, setError] = useState("");
