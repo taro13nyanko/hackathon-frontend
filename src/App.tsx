@@ -44,6 +44,7 @@ import {
 } from "./api";
 import { splitAnswer, sourceKindText } from "./answer";
 import { useAuth } from "./auth";
+import { AvatarFace, AvatarPicker, MyAvatarEditor } from "./MemberAvatar";
 import { patchLike, toggleLike, type LikeState } from "./likes";
 import { categoryLabels, moderationNote } from "./moderation";
 import { NO_RANGE, isFiltered, nextSearch, priceRangeLabel, type PriceRange, type SearchEvent } from "./search";
@@ -1116,6 +1117,7 @@ function Welcome({
 }) {
   const { register } = useAuth();
   const [name, setName] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const needsProfile = status === "needsProfile";
@@ -1125,7 +1127,7 @@ function Welcome({
     setBusy(true);
     setError("");
     try {
-      await register(name.trim());
+      await register(name.trim(), avatarFile);
       onDone(name.trim());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -1192,13 +1194,8 @@ function Welcome({
                 />
               </label>
               <div className="avatar-preview">
-                <span className="muted">アバターのプレビュー</span>
-                <span className="avatar-row">
-                  <span className="avatar big" aria-hidden>
-                    {initialOf(name)}
-                  </span>
-                  <span>アバター: {name.trim() ? initialOf(name) : "（表示名の最初の1文字）"}</span>
-                </span>
+                <span className="muted">アバター（画像を選ばなければ、表示名の最初の1文字）</span>
+                <AvatarPicker name={name} file={avatarFile} onFile={setAvatarFile} />
               </div>
               {error && <ErrText msg={error} />}
               <button className="primary big-btn" disabled={!needsProfile || busy || !name.trim()}>
@@ -1969,7 +1966,7 @@ function ItemDetail({
               {likeMsg && <p className="muted">{likeMsg}</p>}
               <p className="seller">
                 <span className="avatar" aria-hidden>
-                  {item.seller ? initialOf(item.seller.display_name) : "見"}
+                  {item.seller ? <AvatarFace id={item.seller.id} name={item.seller.display_name} /> : "見"}
                 </span>
                 出品者 {sellerName(item)}
               </p>
@@ -2290,7 +2287,7 @@ function BuyConfirm({ item, onDone, onCancel }: { item: Item; onDone: (item: Ite
               <p className="title">{item.title}</p>
               <p className="seller">
                 <span className="avatar" aria-hidden>
-                  {item.seller ? initialOf(item.seller.display_name) : "見"}
+                  {item.seller ? <AvatarFace id={item.seller.id} name={item.seller.display_name} /> : "見"}
                 </span>
                 出品者 {sellerName(item)}
               </p>
@@ -2484,9 +2481,7 @@ function MyPage({
     <section className="mypage">
       <div className="panel my-profile">
         <div className="my-who">
-          <span className="avatar huge" aria-hidden>
-            {initialOf(name)}
-          </span>
+          <MyAvatarEditor />
           <div className="my-name">
             <h1>{name || "マイページ"}</h1>
             <CountChips counts={counts} />
@@ -3164,7 +3159,7 @@ function Chat({
       </button>
       <p className="chat-with">
         <span className="avatar" aria-hidden>
-          {initialOf(conv.partner.display_name)}
+          <AvatarFace id={conv.partner.id} name={conv.partner.display_name} />
         </span>
         {conv.partner.display_name}さんとのやりとり
       </p>
@@ -3201,7 +3196,7 @@ function Chat({
             <div key={m.id} className={me ? "msg me" : "msg"}>
               {!me && (
                 <span className="avatar small-avatar" aria-hidden>
-                  {initialOf(conv.partner.display_name)}
+                  <AvatarFace id={conv.partner.id} name={conv.partner.display_name} />
                 </span>
               )}
               <div className="msg-body">

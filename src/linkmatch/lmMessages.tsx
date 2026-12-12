@@ -37,7 +37,7 @@ export function MessagesPage({ convId }: { convId?: string }) {
           {convs?.map((c) => (
             <li key={c.id}>
               <button className={c.id === convId ? "active" : ""} onClick={() => go({ kind: "messages", convId: c.id })}>
-                <Avatar name={c.partner.display_name} size="sm" />
+                <Avatar id={c.partner.id} name={c.partner.display_name} size="sm" />
                 <span className="lm-dm-who">
                   <span className="lm-name">{c.partner.display_name}</span>
                   <span className="lm-muted lm-small">{c.item.title}</span>
@@ -149,7 +149,7 @@ function Chat({ conv, onRead }: { conv: Conversation; onRead: () => void }) {
         <button className="lm-link lm-chat-back" onClick={() => go({ kind: "messages" })} aria-label="一覧へ戻る">
           <Icon as={ArrowLeft} />
         </button>
-        <Avatar name={conv.partner.display_name} onClick={() => go({ kind: "profile", id: conv.partner.id })} />
+        <Avatar id={conv.partner.id} name={conv.partner.display_name} onClick={() => go({ kind: "profile", id: conv.partner.id })} />
         <div>
           <div className="lm-name">{conv.partner.display_name}</div>
           <div className="lm-muted lm-small">{conv.item.seller?.id === myId ? "あなたの出品について" : "相手の出品について"}</div>

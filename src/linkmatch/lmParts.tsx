@@ -2,23 +2,34 @@ import { Bot, Box, ImageOff, Sparkles, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { imageUrl } from "../api";
 import { Icon } from "../Icon";
-import { initialOf, relativeTime } from "../pages";
+import { AvatarFace } from "../MemberAvatar";
+import { relativeTime } from "../pages";
 import type { ItemCard, Via } from "./lmApi";
 import { viaLabel, yen } from "./lmView";
 
-// 頭文字の丸いアバター（人の写真は使わない）
-export function Avatar({ name, size = "md", onClick }: { name: string; size?: "sm" | "md" | "lg" | "xl"; onClick?: () => void }) {
+// 丸いアバター。本人が選んだ画像があればそれ、無ければ頭文字（MemberAvatar.tsx）
+export function Avatar({
+  id,
+  name,
+  size = "md",
+  onClick,
+}: {
+  id?: string;
+  name: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  onClick?: () => void;
+}) {
   const cls = `lm-avatar lm-avatar-${size}`;
   if (onClick) {
     return (
       <button className={cls} onClick={onClick} aria-label={`${name}のプロフィール`}>
-        {initialOf(name)}
+        <AvatarFace id={id} name={name} />
       </button>
     );
   }
   return (
     <span className={cls} aria-hidden>
-      {initialOf(name)}
+      <AvatarFace id={id} name={name} />
     </span>
   );
 }

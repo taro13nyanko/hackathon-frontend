@@ -147,7 +147,7 @@ function MeCard({ refreshKey = 0 }: { refreshKey?: number }) {
   return (
     <Card className="lm-mecard">
       <div className="lm-cover" aria-hidden />
-      <Avatar name={me.display_name} size="lg" onClick={() => go({ kind: "profile", id: me.id })} />
+      <Avatar id={me.id} name={me.display_name} size="lg" onClick={() => go({ kind: "profile", id: me.id })} />
       <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: me.id })}>
         {me.display_name}
       </button>
@@ -342,7 +342,7 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
       </div>
       <form onSubmit={submit}>
         <div className="lm-composer-row">
-          {me && <Avatar name={me.display_name} />}
+          {me && <Avatar id={me.id} name={me.display_name} />}
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -453,7 +453,7 @@ export function PostCard({ post, onChange, detail = false, aiNote }: { post: Fee
   return (
     <article className="lm-card lm-post">
       <header className="lm-post-head">
-        <Avatar name={post.author.display_name} onClick={() => go({ kind: "profile", id: post.author.id })} />
+        <Avatar id={post.author.id} name={post.author.display_name} onClick={() => go({ kind: "profile", id: post.author.id })} />
         <div className="lm-post-who">
           <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: post.author.id })}>
             {post.author.display_name}
@@ -592,7 +592,7 @@ function PitchRow({ post, pitch }: { post: FeedPost; pitch: Pitch }) {
   return (
     <div className="lm-pitch">
       <div className="lm-pitch-head">
-        <Avatar name={pitch.author.display_name} size="sm" onClick={() => go({ kind: "profile", id: pitch.author.id })} />
+        <Avatar id={pitch.author.id} name={pitch.author.display_name} size="sm" onClick={() => go({ kind: "profile", id: pitch.author.id })} />
         <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: pitch.author.id })}>
           {pitch.author.display_name}
         </button>
@@ -723,7 +723,7 @@ function SuggestCard() {
       <ul className="lm-people">
         {list?.map((m) => (
           <li key={m.id}>
-            <Avatar name={m.display_name} size="sm" onClick={() => go({ kind: "profile", id: m.id })} />
+            <Avatar id={m.id} name={m.display_name} size="sm" onClick={() => go({ kind: "profile", id: m.id })} />
             <div>
               <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: m.id })}>
                 {m.display_name}

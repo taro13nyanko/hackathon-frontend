@@ -17,6 +17,7 @@ import {
   type AgentSettings,
   type TokenStatus,
 } from "./lmApi";
+import { MyAvatarEditor } from "../MemberAvatar";
 import { Card, ErrorLine, errText, MuseOn, When } from "./lmParts";
 import { actorLabel, aiRunLine, maskToken, yen } from "./lmView";
 
@@ -163,6 +164,11 @@ export function SettingsPage() {
             )}
           </div>
           <ErrorLine msg={runErr} />
+        </Card>
+
+        <Card>
+          <h2 className="lm-h2">アバター</h2>
+          <MyAvatarEditor className="lm-avatar lm-avatar-lg" />
         </Card>
 
         <Card>

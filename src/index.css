@@ -1,1 +1,10 @@
 body { margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif; color: #111; background: #fff; }
+
+/* アバター画像（MemberAvatar.tsx）。頭文字の上に重ね、丸に切り抜く */
+.avatar, .lm-avatar { position: relative; overflow: hidden; }
+.avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #fff; }
+.avatar-picker { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.avatar-picker-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.avatar-picker-btn { display: inline-block; cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid currentColor; font-weight: 700; font-size: 14px; }
+.avatar-picker-btn.is-busy { opacity: 0.6; cursor: wait; }
+.avatar-picker-clear { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; font-size: 13px; }
