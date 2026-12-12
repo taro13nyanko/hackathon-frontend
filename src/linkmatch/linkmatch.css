@@ -133,10 +133,12 @@
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 6px 10px 4px;
-  min-width: 72px;
+  padding: 6px 8px 4px;
+  min-width: 64px;
   color: var(--lm-muted);
   font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap; /* 「出品・欲しいもの」「メッセージ」を折り返さない（折り返すと高さ 60px に収まらず見切れる） */
   height: 60px;
   justify-content: center;
 }
@@ -1413,6 +1415,9 @@
     background: none;
     border: 0;
     font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    min-width: 0;
     color: var(--lm-muted);
     padding: 4px 0;
   }

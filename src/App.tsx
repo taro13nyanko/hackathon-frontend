@@ -138,7 +138,7 @@ import {
   unreadTotal,
 } from "./pages";
 import { normalizePriceInput, parsePrice, priceError } from "./sell";
-import { detailRecs, loadSeenTitles, nearQuery, recommend, rememberSeen, type Rec, type RecInput } from "./recommend";
+import { detailRecs, loadSeenTitles, nearQuery, recommend, rememberSeen, searchRecs as searchRecsFor, type Rec, type RecInput } from "./recommend";
 import "./App.css";
 
 // 3D 模型の表示（three.js は大きいので、使うときだけ読み込む）
@@ -419,7 +419,7 @@ export default function App({ onSwitchService }: { onSwitchService?: () => void 
   const boughtId = view.kind === "bought" ? view.item.id : "";
   const homeRecs = useMemo(() => (recsReady && viewKind === "list" ? recommend(recBase, 4) : []), [recsReady, viewKind, recBase]);
   const searchRecs = useMemo(
-    () => (recsReady && viewKind === "search" ? recommend({ ...recBase, query: searchQ }, 4) : []),
+    () => (recsReady && viewKind === "search" ? searchRecsFor(recBase, searchQ, 4) : []),
     [recsReady, viewKind, recBase, searchQ],
   );
   const boughtRecs = useMemo(
@@ -593,6 +593,7 @@ export default function App({ onSwitchService }: { onSwitchService?: () => void 
                     title={q && searchRecs.some((r) => nearQuery(q, r.item)) ? `「${q}」に近いおすすめ` : "あなたへのおすすめ"}
                     sub={recSubText(searchRecs.map((r) => r.reason.kind))}
                     recs={searchRecs}
+                    hideEmpty={!!q}
                     {...recRail}
                     onOpen={(id) => go({ kind: "detail", id, from: "search" })}
                     onLike={patchAll}
