@@ -892,3 +892,6 @@ span.dm-icon { font-size: var(--fs-lg); }
 .load-error button { display: inline-flex; align-items: center; }
 /* 見た目だけ隠した写真の input（position: absolute）を、見えている箱・ボタンの中に置く（フォーカスで画面が飛ばないように） */
 .photo-box, .sell label.file-btn { position: relative; }
+
+/* LinkMatch への切り替え（src/ServiceRoot.tsx） */
+.service-switch { display: inline-flex; align-items: center; gap: 4px; border-color: #1f6f6b; color: #1f6f6b; font-weight: 700; }

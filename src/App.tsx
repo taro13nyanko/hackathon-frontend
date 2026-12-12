@@ -81,6 +81,7 @@ import {
   Sprout,
   Square,
   User,
+  ArrowLeftRight,
 } from "lucide-react";
 import type { GardenHandle } from "./Garden3D";
 import {
@@ -237,7 +238,8 @@ async function fetchIsNewVersion(): Promise<boolean> {
 // この画面では「新しい版があります」も出さない（商品詳細では、スマホで固定の購入ボタンに重なるため）
 const NO_RELOAD_VIEWS = new Set<string>(["confirm", "sell", "chat", "detail"]);
 
-export default function App() {
+// onSwitchService：ヘッダーの「LinkMatch へ切り替え」（src/main.tsx の ServiceRoot が渡す。無ければボタンを出さない）
+export default function App({ onSwitchService }: { onSwitchService?: () => void } = {}) {
   const [view, setView] = useState<View>({ kind: "list" });
   const [notice, setNotice] = useState("");
   const [hint, setHint] = useState(""); // いいねの案内・失敗（画面の下に数秒だけ）
@@ -482,6 +484,12 @@ export default function App() {
           <button className="search-go">検索</button>
         </form>
         <div className="header-right">
+          {onSwitchService && (
+            <button className="ghost small service-switch" onClick={onSwitchService} title="LinkMatch へ切り替え">
+              <Icon as={ArrowLeftRight} />
+              <span>LinkMatch</span>
+            </button>
+          )}
           {state.status === "ready" && state.me.role === "admin" && (
             <button className="ghost small" onClick={() => go({ kind: "admin" })}>
               管理
