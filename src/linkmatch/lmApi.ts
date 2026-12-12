@@ -194,6 +194,10 @@ export const getSuggestions = () => send<ConnMember[]>("GET", "/me/connection-su
 export type PitchPick = { pitch: Pitch; reason: string; want: string; conversation_id: string };
 export type PitchPicks = { picks: PitchPick[]; by_ai: boolean };
 export const getPitchPicks = () => send<PitchPicks>("GET", "/me/pitch-picks", undefined, "おすすめの営業を読めませんでした");
+// 自分が送った営業（誰に・どの欲しいものに・どの商品で。本人・AI 営業担当・Muse の全部、新しい順）
+export type SentPitch = { pitch: Pitch; to: Seller; want: string; budget: number; conversation_id: string };
+export const getMyPitches = () =>
+  send<{ pitches: SentPitch[] }>("GET", "/me/pitches", undefined, "自分の営業を読めませんでした").then((r) => r.pitches ?? []);
 export const getMatches = () => send<Match[]>("GET", "/me/matches", undefined, "おすすめを読めませんでした");
 
 // ---- 評価 ----

@@ -15,6 +15,7 @@ import {
   createPost,
   getFeed,
   getMatches,
+  getMyPitches,
   getMyRating,
   getPost,
   getProfile,
@@ -31,9 +32,10 @@ import {
   type Match,
   type Pitch,
   type Profile,
+  type SentPitch,
 } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, ItemCardView, MuseOn, Stars, ViaBadge, When } from "./lmParts";
-import { aiBannerKey, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
+import { aiBannerKey, aiMatchLine, budgetLabel, aiRunLine, applyComposed, canDecide, canPolish, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
 
 // 投稿カードに出す AI 営業担当の状況（探している／結果／エラー）
 type AiNote = { text: string; error?: boolean };
@@ -927,6 +929,7 @@ export function MinePage() {
             箱庭フリマで出品する
           </button>
         </Card>
+        <SentPitches />
         <h2 className="lm-h2 lm-pad">自分の欲しいもの</h2>
         {wants?.length === 0 && <p className="lm-muted lm-pad">まだありません。ホームで欲しいものを書けます。</p>}
         {wants?.map((p) => <PostCard key={p.id} post={p} onChange={replace} />)}
@@ -941,5 +944,73 @@ export function MinePage() {
         </Card>
       </aside>
     </div>
+  );
+}
+
+// 自分が送った営業：誰の・どの欲しいものに・どの商品で。押すとそのやりとり（メッセージ）を開く
+function SentPitches() {
+  const { me, go } = useLm();
+  const [list, setList] = useState<SentPitch[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!me) return;
+    getMyPitches()
+      .then(setList)
+      .catch((e) => {
+        setErr(errText(e));
+        setList([]);
+      });
+  }, [me]);
+  return (
+    <Card className="lm-sent">
+      <h2 className="lm-h2">自分の営業{list ? `（${list.length}）` : ""}</h2>
+      <p className="lm-muted lm-small">自分・AI 営業担当・Muse が送った営業です。相手の名前でプロフィール、「メッセージ」でそのやりとりを開きます。</p>
+      {err && <ErrorLine msg={err} />}
+      {!list && !err && <p className="lm-muted lm-small">読み込み中…</p>}
+      {list?.length === 0 && !err && <p className="lm-muted lm-small">まだ営業していません。ホームの欲しいものに「営業する」から始められます。</p>}
+      <ul className="lm-sent-list">
+        {list?.map((s) => {
+          const b = budgetLabel(s.pitch.item.price, s.budget);
+          return (
+            <li key={s.pitch.id} className="lm-sent-row">
+              <div className="lm-sent-to">
+                <Avatar id={s.to.id} name={s.to.display_name} size="sm" onClick={() => go({ kind: "profile", id: s.to.id })} />
+                <div>
+                  <button className="lm-link" onClick={() => go({ kind: "profile", id: s.to.id })}>
+                    {s.to.display_name}
+                  </button>
+                  さんの欲しいもの
+                  <div className="lm-sent-want">「{s.want}」</div>
+                </div>
+              </div>
+              <ItemCardView
+                item={s.pitch.item}
+                note={
+                  <>
+                    <ViaBadge via={s.pitch.via} kind="pitch" />
+                    {b && <span className={b.over ? "lm-chip lm-chip-sold" : "lm-chip"}>{b.text}</span>}
+                    <span className="lm-muted lm-small">
+                      <When iso={s.pitch.created_at} />
+                    </span>
+                  </>
+                }
+                actions={
+                  <>
+                    <button className="lm-btn lm-btn-outline" onClick={() => go({ kind: "post", id: s.pitch.post_id })}>
+                      投稿を見る
+                    </button>
+                    {s.conversation_id && (
+                      <button className="lm-btn" onClick={() => go({ kind: "messages", convId: s.conversation_id })}>
+                        <Icon as={MessageCircle} size={16} /> メッセージ
+                      </button>
+                    )}
+                  </>
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
