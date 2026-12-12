@@ -174,3 +174,11 @@ export function budgetLabel(price: number, budget: number): { text: string; over
   if (!budget || budget <= 0) return null;
   return price <= budget ? { text: `予算 ${yen(budget)} 以内`, over: false } : { text: `予算 ${yen(budget)} を超え`, over: true };
 }
+
+// 不適切な内容で投稿・営業が止められたとき（422 prohibited）に画面に出す文。サーバーの理由があればそれを、無ければ決まった文。
+// prohibited でなければ null
+export function prohibitedReason(body: unknown): string | null {
+  if (!body || typeof body !== "object" || (body as { error?: unknown }).error !== "prohibited") return null;
+  const reason = (body as { reason?: unknown }).reason;
+  return typeof reason === "string" && reason.trim() ? reason.trim() : "不適切な内容が含まれている可能性があるため、投稿できません";
+}
