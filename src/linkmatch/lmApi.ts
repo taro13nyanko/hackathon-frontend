@@ -188,6 +188,10 @@ export const connect = (id: string) => send<{ state: ConnectionState }>("POST", 
 export const disconnect = (id: string) => send<{ state: ConnectionState }>("DELETE", `/members/${enc(id)}/connect`, undefined, "取り消せませんでした");
 export const getConnections = () => send<Connections>("GET", "/me/connections", undefined, "つながりを読めませんでした");
 export const getSuggestions = () => send<ConnMember[]>("GET", "/me/connection-suggestions", undefined, "おすすめを読めませんでした");
+// AI のおすすめ営業：自分の欲しいものに届いた営業から、質が高そうなものを最大3件（理由つき）
+export type PitchPick = { pitch: Pitch; reason: string; want: string; conversation_id: string };
+export type PitchPicks = { picks: PitchPick[]; by_ai: boolean };
+export const getPitchPicks = () => send<PitchPicks>("GET", "/me/pitch-picks", undefined, "おすすめの営業を読めませんでした");
 export const getMatches = () => send<Match[]>("GET", "/me/matches", undefined, "おすすめを読めませんでした");
 
 // ---- 評価 ----

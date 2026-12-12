@@ -4,7 +4,7 @@ import { listConversations, listMessages, markRead, MESSAGE_MAX, sendMessage, ty
 import { Icon } from "../Icon";
 import { previewText } from "../pages";
 import { useLm } from "./LinkMatchApp";
-import { discardDraft, generateDraft, getDrafts, sendDraft, type Draft } from "./lmApi";
+import { discardDraft, generateDraft, getDrafts, getPitchPicks, sendDraft, type Draft, type PitchPicks } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, Thumb, When } from "./lmParts";
 import { yen } from "./lmView";
 
@@ -32,6 +32,7 @@ export function MessagesPage({ convId }: { convId?: string }) {
       <Card className="lm-dm-list">
         <h1 className="lm-h3">メッセージ</h1>
         <ErrorLine msg={err} />
+        {!convId && <PitchPicksBox />}
         {convs?.length === 0 && <p className="lm-muted lm-small">まだやりとりはありません。営業や出品の「メッセージ」から始められます。</p>}
         <ul>
           {convs?.map((c) => (
@@ -51,6 +52,43 @@ export function MessagesPage({ convId }: { convId?: string }) {
       </Card>
       {current ? <Chat key={current.id} conv={current} onRead={loadConvs} /> : convId && convs ? <Card>このやりとりは見つかりませんでした。</Card> : <Card className="lm-dm-empty lm-muted">左からやりとりを選んでください。</Card>}
     </div>
+  );
+}
+
+// AI のおすすめ営業：届いた営業をAIが読み比べ、質が高そうなものを上に出す（押すとそのやりとりを開く）
+function PitchPicksBox() {
+  const { go } = useLm();
+  const [res, setRes] = useState<PitchPicks | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    getPitchPicks()
+      .then(setRes)
+      .catch((e) => setErr(errText(e)));
+  }, []);
+  if (err) return <ErrorLine msg={err} />;
+  if (!res) return <p className="lm-muted lm-small">AI が届いた営業を読み比べています…</p>;
+  if (res.picks.length === 0) return null;
+  return (
+    <section className="lm-pitch-picks" aria-label="AI のおすすめ営業">
+      <h2 className="lm-pitch-picks-title">
+        <Icon as={Sparkles} size={16} /> {res.by_ai ? "AI のおすすめ営業" : "おすすめの営業"}
+      </h2>
+      <ol>
+        {res.picks.map((p) => (
+          <li key={p.pitch.id}>
+            <button disabled={!p.conversation_id} onClick={() => go({ kind: "messages", convId: p.conversation_id })}>
+              <span className="lm-name">
+                {p.pitch.item.title} <span className="lm-muted">{yen(p.pitch.item.price)}</span>
+              </span>
+              <span className="lm-small">{p.reason}</span>
+              <span className="lm-muted lm-small lm-ellipsis">
+                {p.pitch.author.display_name}さん →「{p.want}」
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

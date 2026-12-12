@@ -518,20 +518,19 @@ export function PostCard({ post, onChange, detail = false, aiNote }: { post: Fee
           }}
         />
       )}
-      {!detail && post.kind === "want" && post.pitches.length > 0 && (
-        <div className="lm-pitches">
-          <div className="lm-pitches-head">
-            <span>営業コメント（{post.pitch_count}件）</span>
-            {post.pitch_count > post.pitches.length && (
-              <button className="lm-link" onClick={() => go({ kind: "post", id: post.id })}>
-                すべて見る
-              </button>
-            )}
-          </div>
-          {post.pitches.map((pt) => (
-            <PitchRow key={pt.id} post={post} pitch={pt} />
-          ))}
-        </div>
+      {/* 営業はメッセージで届く（全員が見えるスレッドにはしない）。投稿した本人と営業した本人にだけ一言 */}
+      {!detail && post.kind === "want" && post.pitch_count > 0 && post.author.id === myId && (
+        <p className="lm-pitch-note">
+          <Icon as={MessageCircle} size={16} /> 営業 {post.pitch_count}件はメッセージに届いています
+          <button className="lm-link" onClick={() => go({ kind: "messages" })}>
+            メッセージを見る
+          </button>
+        </p>
+      )}
+      {!detail && post.kind === "want" && post.author.id !== myId && post.pitched_by_me && (
+        <p className="lm-pitch-note">
+          <Icon as={MessageCircle} size={16} /> あなたの営業はメッセージで届けました
+        </p>
       )}
     </article>
   );
