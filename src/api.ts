@@ -114,6 +114,22 @@ export async function shrinkImage(file: File, max = 768): Promise<Blob> {
 }
 
 // uploadImage は画像を上げて ID を返す（ログイン＋表示名が必要）。
+// avatarUrl はその人のアバター画像（無ければ 404 → 画面は頭文字の丸）。v を変えると読み直す（自分が変えた直後）。
+export const avatarUrl = (memberId: string, v = "") =>
+  `${API_URL}/members/${encodeURIComponent(memberId)}/avatar${v ? `?v=${encodeURIComponent(v)}` : ""}`;
+
+// setAvatar は自分のアバターを決める（POST /images で上げた自分の画像の ID。"" で外す）。
+export async function setAvatar(imageId: string): Promise<void> {
+  const res = await authFetch("/me/avatar", { method: "PUT", body: JSON.stringify({ avatar_image_id: imageId }) });
+  if (!res.ok) throw new ApiError(`アバターの設定に失敗しました (HTTP ${res.status})`, res.status, await errorCode(res));
+}
+
+// uploadAvatar は画像を小さくして上げ、アバターにする。
+export async function uploadAvatar(file: File): Promise<void> {
+  const id = await uploadImage(await shrinkImage(file, 256));
+  await setAvatar(id);
+}
+
 export async function uploadImage(blob: Blob): Promise<string> {
   const res = await authFetch("/images", { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
   if (res.status === 400) throw new ApiError("この画像は使えません（JPEG・PNG・WebP、1.5MB まで）", 400, "invalid_input");

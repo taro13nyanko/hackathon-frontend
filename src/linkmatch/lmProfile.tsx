@@ -53,7 +53,7 @@ export function ProfilePage({ id }: { id: string }) {
         <Card className="lm-profile">
           <div className="lm-cover lm-cover-big" aria-hidden />
           <div className="lm-profile-top">
-            <Avatar name={p.member.display_name} size="xl" />
+            <Avatar id={p.member.id} name={p.member.display_name} size="xl" />
             <div className="lm-profile-actions">
               {mine ? (
                 <button className="lm-btn lm-btn-outline" onClick={() => setEditing((v) => !v)}>
@@ -265,7 +265,7 @@ export function NetworkPage() {
 
   const row = (m: ConnMember, buttons: React.ReactNode) => (
     <li key={m.id}>
-      <Avatar name={m.display_name} onClick={() => go({ kind: "profile", id: m.id })} />
+      <Avatar id={m.id} name={m.display_name} onClick={() => go({ kind: "profile", id: m.id })} />
       <div>
         <button className="lm-name lm-link" onClick={() => go({ kind: "profile", id: m.id })}>
           {m.display_name}
