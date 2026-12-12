@@ -780,15 +780,23 @@ export function PostPage({ id }: { id: string }) {
       .catch((e) => setErr(errText(e)));
   }, [id, myId]);
 
+  // 確認はブラウザのダイアログ（window.confirm）ではなく画面の中で出す。自動操作のブラウザや一部の環境では
+  // ダイアログが出ずに「キャンセル」扱いになり、押しても何も起きなかった（2026-12-12 Muse の報告）
+  const [confirming, setConfirming] = useState("");
+  const [buying, setBuying] = useState(false);
   const decide = async (pt: Pitch) => {
     if (needLogin()) return;
-    if (!window.confirm(`「${pt.item.title}」を ${yen(pt.item.price)} で購入します。よろしいですか？`)) return;
+    setBuying(true);
+    setErr("");
     try {
       await buyItem(pt.item.id);
       setBought(pt.item);
       setAll((list) => list.map((x) => (x.item.id === pt.item.id ? { ...x, item: { ...x.item, status: "sold" } } : x)));
+      setConfirming("");
     } catch (e) {
       setErr(errText(e));
+    } finally {
+      setBuying(false);
     }
   };
 
@@ -824,9 +832,29 @@ export function PostPage({ id }: { id: string }) {
                 <PitchRow post={post} pitch={pt} />
                 {canDecide(post, pt, myId) && (
                   <div className="lm-decide">
-                    <button className="lm-btn lm-btn-primary" onClick={() => decide(pt)}>
-                      この商品に決める（購入へ）
-                    </button>
+                    {confirming === pt.id ? (
+                      <div className="lm-decide-confirm" role="group" aria-label="購入の確認">
+                        <p>
+                          「{pt.item.title}」を {yen(pt.item.price)} で購入します。よろしいですか？
+                        </p>
+                        <button className="lm-btn lm-btn-primary" disabled={buying} onClick={() => decide(pt)}>
+                          {buying ? "購入しています…" : "購入を確定する"}
+                        </button>
+                        <button className="lm-btn lm-btn-ghost" disabled={buying} onClick={() => setConfirming("")}>
+                          やめる
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="lm-btn lm-btn-primary"
+                        onClick={() => {
+                          if (needLogin()) return;
+                          setConfirming(pt.id);
+                        }}
+                      >
+                        この商品に決める（購入へ）
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
