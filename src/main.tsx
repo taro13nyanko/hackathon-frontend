@@ -1,13 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+import ServiceRoot from './ServiceRoot.tsx'
 import { AuthProvider } from './auth.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <App />
+      <ServiceRoot />
     </AuthProvider>
   </StrictMode>,
 )

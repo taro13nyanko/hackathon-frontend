@@ -448,3 +448,6 @@ export async function saveGarden(spots: GardenSpot[]): Promise<void> {
   };
   throw new ApiError(messages[code] ?? `配置を保存できませんでした (HTTP ${res.status})`, res.status, code);
 }
+
+// LinkMatch（src/linkmatch/）が同じ通信の決まり（ID トークンの付け方・エラーコードの読み方）を使うため
+export { authFetch, optionalHeaders, errorCode };
