@@ -25,3 +25,11 @@ export function priceError(text: string, min: number, max: number): string {
   if (p === null || p < min || p > max) return `価格は ¥${min.toLocaleString("ja-JP")}〜¥${max.toLocaleString("ja-JP")} の整数で入力してください`;
   return "";
 }
+
+// priceDownError は値下げの欄の一言（よければ ""）。範囲外・整数でないときは priceError と同じ文、今の値段以上なら値下げの文
+export function priceDownError(text: string, current: number, min: number, max: number): string {
+  const e = priceError(text, min, max);
+  if (e) return e;
+  if ((parsePrice(text) ?? 0) >= current) return `今の値段（¥${current.toLocaleString("ja-JP")}）より安い値段を入力してください`;
+  return "";
+}

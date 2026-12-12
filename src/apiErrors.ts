@@ -32,6 +32,15 @@ export function codeOf(body: unknown): string {
 }
 
 // toApiError は「エラーコード → 日本語」の表で文言を決める。表に無いコードは「fallback (HTTP 番号)」。
+// PRICE_DOWN_MESSAGES は値下げ（PUT /items/{id}/price）の失敗の文
+export const PRICE_DOWN_MESSAGES: Record<string, string> = {
+  not_lower: "今の値段より安い値段を入力してください",
+  already_sold: "売り切れた商品は値下げできません",
+  forbidden: "値下げできるのは出品者だけです",
+  not_found: "商品が見つかりません",
+  invalid_input: "価格は ¥300〜¥9,999,999 の整数で入力してください",
+};
+
 export function toApiError(status: number, code: string, messages: Record<string, string>, fallback: string): ApiError {
   return new ApiError(messages[code] ?? `${fallback} (HTTP ${status})`, status, code);
 }
