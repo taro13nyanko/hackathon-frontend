@@ -22,6 +22,9 @@ import { actorLabel, aiRunLine, maskToken, yen } from "./lmView";
 
 const ACTION_LABEL: Record<AgentLog["action"], string> = { post: "投稿", pitch: "営業", draft: "返信の下書き" };
 
+// 保存の確認を出すカード（上の AI 営業担当／下の Muse にまかせること）
+type SaveSection = "ai" | "muse";
+
 export function SettingsPage() {
   const { go } = useLm();
   const [status, setStatus] = useState<TokenStatus | null>(null);
@@ -29,7 +32,8 @@ export function SettingsPage() {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
-  const [saved, setSaved] = useState("");
+  // どのカードの変更を保存したか（確認の表示をそのカードに出す）
+  const [saved, setSaved] = useState<{ where: SaveSection; text: string } | null>(null);
   const [log, setLog] = useState<AgentLog[]>([]);
   const [err, setErr] = useState("");
   const [running, setRunning] = useState(false);
@@ -103,14 +107,14 @@ export function SettingsPage() {
       setRunning(false);
     }
   };
-  const update = async (patch: Partial<AgentSettings>) => {
+  const update = async (patch: Partial<AgentSettings>, where: SaveSection = "muse") => {
     if (!settings) return;
     const next = { ...settings, ...patch };
     setSettings(next);
     try {
       setSettings(await saveAgentSettings(next));
-      setSaved("保存しました");
-      window.setTimeout(() => setSaved(""), 1500);
+      setSaved({ where, text: "保存しました" });
+      window.setTimeout(() => setSaved((cur) => (cur?.where === where ? null : cur)), 1500);
     } catch (e) {
       setSettings(settings);
       setErr(errText(e));
@@ -126,11 +130,11 @@ export function SettingsPage() {
               <Icon as={Sparkles} size={20} /> AI 営業担当（LinkMatch に組み込み）
             </h1>
             <span className="lm-muted lm-small" aria-live="polite">
-              {saved}
+              {saved?.where === "ai" ? saved.text : ""}
             </span>
           </div>
           <p className="lm-muted">AI が合う欲しいものを見つけて、あなたの出品を営業します。購入とメッセージの送信はいつも本人です。</p>
-          {settings && <Toggle label="AI 営業担当に自動で営業させる" checked={settings.ai_auto_pitch} onChange={(v) => update({ ai_auto_pitch: v })} />}
+          {settings && <Toggle label="AI 営業担当に自動で営業させる" checked={settings.ai_auto_pitch} onChange={(v) => update({ ai_auto_pitch: v }, "ai")} />}
           <p className="lm-muted lm-small">1日の上限・受け渡し場所・予算を超えてよい幅は、下の「Muse にまかせること」と同じ設定を使います。</p>
           <div className="lm-row-actions">
             <button className="lm-btn lm-btn-primary" onClick={runAi} disabled={running || !settings?.ai_auto_pitch} title={settings?.ai_auto_pitch ? undefined : "オンにすると使えます"}>
@@ -138,23 +142,26 @@ export function SettingsPage() {
               {running ? "営業先を探しています…" : "今すぐ AI に営業させる"}
             </button>
           </div>
-          {ran && (
-            <div aria-live="polite">
-              <p className="lm-ai-status">{ran.line}</p>
-              {ran.pitches.length > 0 && (
-                <ul className="lm-ai-results">
-                  {ran.pitches.map((pt) => (
-                    <li key={pt.id}>
-                      {pt.item.title}（{yen(pt.item.price)}）→{" "}
-                      <button className="lm-link" onClick={() => go({ kind: "post", id: pt.post_id })}>
-                        {ran.wants[pt.post_id] ? `「${ran.wants[pt.post_id].slice(0, 40)}${ran.wants[pt.post_id].length > 40 ? "…" : ""}」` : "欲しいもの"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          {/* 読み上げ用の領域は常に置き、中身だけ変える（領域と同時に出た文は読まれないため） */}
+          <div aria-live="polite">
+            {ran && (
+              <>
+                <p className="lm-ai-status">{ran.line}</p>
+                {ran.pitches.length > 0 && (
+                  <ul className="lm-ai-results">
+                    {ran.pitches.map((pt) => (
+                      <li key={pt.id}>
+                        {pt.item.title}（{yen(pt.item.price)}）→{" "}
+                        <button className="lm-link" onClick={() => go({ kind: "post", id: pt.post_id })}>
+                          {ran.wants[pt.post_id] ? `「${ran.wants[pt.post_id].slice(0, 40)}${ran.wants[pt.post_id].length > 40 ? "…" : ""}」` : "欲しいもの"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
           <ErrorLine msg={runErr} />
         </Card>
 
@@ -213,7 +220,12 @@ export function SettingsPage() {
 
         {settings && (
           <Card>
-            <h2 className="lm-h2">Muse にまかせること</h2>
+            <div className="lm-sort">
+              <h2 className="lm-h2">Muse にまかせること</h2>
+              <span className="lm-muted lm-small" aria-live="polite">
+                {saved?.where === "muse" ? saved.text : ""}
+              </span>
+            </div>
             <Toggle label="欲しいものを代わりに投稿する" checked={settings.allow_post} onChange={(v) => update({ allow_post: v })} />
             <Toggle label="自分の出品を、合いそうな人に営業する" checked={settings.allow_pitch} onChange={(v) => update({ allow_pitch: v })} />
             <Toggle label="メッセージの返信の下書きを作る（送るのは本人）" checked={settings.allow_draft} onChange={(v) => update({ allow_draft: v })} />

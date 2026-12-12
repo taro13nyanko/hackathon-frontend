@@ -33,7 +33,7 @@ import {
   type Profile,
 } from "./lmApi";
 import { Avatar, Card, ErrorLine, errText, ItemCardView, MuseOn, Stars, ViaBadge, When } from "./lmParts";
-import { aiBannerKey, aiMatchLine, aiRunLine, canDecide, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
+import { aiBannerKey, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, mergePitches, parseBudget, parseTags, percent, showAiBanner, sortPitches, yen, type PitchSort } from "./lmView";
 
 // 投稿カードに出す AI 営業担当の状況（探している／結果／エラー）
 type AiNote = { text: string; error?: boolean };
@@ -236,28 +236,31 @@ function AiBanner({ onRan }: { onRan: () => void }) {
       <p>
         <Icon as={Sparkles} size={16} /> AI 営業担当をオンにすると、あなたの出品を合う人に自動で営業します
       </p>
-      {done ? (
-        <div className="lm-ai-row">
-          <span className="lm-muted" aria-live="polite">
-            {done}
-          </span>
-          <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={() => go({ kind: "settings" })}>
-            設定を見る
-          </button>
-          <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={dismiss} disabled={busy}>
-            閉じる
-          </button>
-        </div>
-      ) : (
-        <div className="lm-ai-row">
-          <button className="lm-btn lm-btn-primary" onClick={turnOn} disabled={busy || !settings}>
-            オンにする
-          </button>
-          <button className="lm-btn lm-btn-ghost" onClick={dismiss} disabled={busy}>
-            あとで
-          </button>
-        </div>
-      )}
+      <div className="lm-ai-row">
+        {/* 読み上げ用の領域は先に置いておき、中身だけ変える（領域と同時に出た文は読まれないため） */}
+        <span className="lm-muted" aria-live="polite">
+          {done}
+        </span>
+        {done ? (
+          <>
+            <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={() => go({ kind: "settings" })}>
+              設定を見る
+            </button>
+            <button className="lm-btn lm-btn-ghost lm-btn-sm" onClick={dismiss} disabled={busy}>
+              閉じる
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="lm-btn lm-btn-primary" onClick={turnOn} disabled={busy || !settings}>
+              オンにする
+            </button>
+            <button className="lm-btn lm-btn-ghost" onClick={dismiss} disabled={busy}>
+              あとで
+            </button>
+          </>
+        )}
+      </div>
       <ErrorLine msg={err} />
     </Card>
   );
@@ -278,17 +281,20 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
   const tagList = parseTags(tags);
 
   // 走り書きを AI に本文・予算・タグ・場所へ分けてもらう（投稿前に直せる）
+  const polishOk = canPolish(body, COMPOSE_TEXT_MAX);
   const polish = async () => {
-    const text = Array.from(body.trim()).slice(0, COMPOSE_TEXT_MAX).join("");
-    if (!text) return;
+    if (!canPolish(body, COMPOSE_TEXT_MAX)) return;
+    const sent = body;
     setPolishing(true);
     setErr("");
     try {
-      const r = await composeWant(text);
-      if (r.body) setBody(r.body);
-      setBudget(r.budget > 0 ? String(r.budget) : "");
-      setTags((r.tags ?? []).map((t) => `#${t}`).join(" "));
-      if (r.place) setPlace(r.place);
+      const r = await composeWant(sent.trim());
+      // 整えている間は入力欄を読み取り専用にしているので、ここで上書きしても書きかけは消えない
+      const next = applyComposed({ body: sent, budget, tags, place }, r);
+      setBody(next.body);
+      setBudget(next.budget);
+      setTags(next.tags);
+      setPlace(next.place);
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -341,6 +347,7 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={POST_BODY_MAX}
+            readOnly={polishing}
             rows={3}
             placeholder={mode === "want" ? "例：27インチくらいのモニターを探しています。駒場で受け取れると嬉しいです。" : "この商品のおすすめポイントを書いてください"}
             aria-label={mode === "want" ? "欲しいもの" : "紹介文"}
@@ -370,17 +377,17 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
         <div className="lm-composer-extra">
           <label className="lm-mini">
             <Icon as={MapPin} size={14} />
-            <input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={PLACE_MAX} placeholder="受け渡し場所（例：駒場キャンパス）" aria-label="受け渡し場所" />
+            <input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={PLACE_MAX} readOnly={polishing} placeholder="受け渡し場所（例：駒場キャンパス）" aria-label="受け渡し場所" />
           </label>
           {mode === "want" && (
             <label className="lm-mini">
               <Icon as={Wallet} size={14} />
-              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="numeric" placeholder="予算（例：10000）" aria-label="予算" />
+              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="numeric" readOnly={polishing} placeholder="予算（例：10000）" aria-label="予算" />
             </label>
           )}
           <label className="lm-mini lm-mini-wide">
             <Icon as={Tag} size={14} />
-            <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="タグ（例：#モニター #家電）" aria-label="タグ" />
+            <input value={tags} onChange={(e) => setTags(e.target.value)} readOnly={polishing} placeholder="タグ（例：#モニター #家電）" aria-label="タグ" />
           </label>
         </div>
         {tagList.length > 0 && (
@@ -398,7 +405,7 @@ function Composer({ onPosted }: { onPosted: (p: FeedPost) => void }) {
           </span>
           <span className="lm-ai-row">
             {mode === "want" && (
-              <button type="button" className="lm-btn lm-btn-outline" onClick={polish} disabled={polishing || busy || !body.trim()} title="走り書きを本文・予算・タグ・場所に分けます">
+              <button type="button" className="lm-btn lm-btn-outline" onClick={polish} disabled={polishing || busy || !polishOk} title={body.trim() && !polishOk ? `${COMPOSE_TEXT_MAX}文字までの走り書きを整えます` : "走り書きを本文・予算・タグ・場所に分けます"}>
                 <Icon as={Sparkles} size={16} />
                 {polishing ? "整えています…" : "AI で整える"}
               </button>

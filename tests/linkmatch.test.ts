@@ -1,7 +1,7 @@
 // LinkMatch の表示の決まり（src/linkmatch/lmView.ts）の単体テスト。実行：npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorLabel, aiBannerKey, aiMatchLine, aiRunLine, canDecide, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
+import { actorLabel, aiBannerKey, aiMatchLine, aiRunLine, applyComposed, canDecide, canPolish, canPitch, connectButton, maskToken, mergePitches, parseBudget, parseTags, percent, ratingLabel, serviceFrom, showAiBanner, sortPitches, viaLabel, yen } from "../src/linkmatch/lmView.ts";
 import type { Pitch } from "../src/linkmatch/lmApi.ts";
 
 const pitch = (id: string, price: number, status: "on_sale" | "sold" = "on_sale"): Pitch => ({
@@ -105,4 +105,23 @@ test("AI の結果の1行・バナー・ログの誰が", () => {
   assert.equal(actorLabel("ai"), "AI 営業担当");
   assert.equal(actorLabel("muse"), "Muse");
   assert.equal(actorLabel(undefined), "Muse");
+});
+
+test("canPolish：空と上限超えは整えない（黙って切らない）", () => {
+  assert.equal(canPolish("", 200), false);
+  assert.equal(canPolish("   ", 200), false);
+  assert.equal(canPolish("モニター", 200), true);
+  assert.equal(canPolish("あ".repeat(200), 200), true);
+  assert.equal(canPolish("あ".repeat(201), 200), false);
+  assert.equal(canPolish("😀".repeat(200), 200), true);
+});
+
+test("applyComposed：AI が返さなかった予算・タグ・場所は自分の入力を残す", () => {
+  const cur = { body: "モニター欲しい", budget: "10000", tags: "#モニター", place: "駒場" };
+  const none = applyComposed(cur, { body: "", budget: 0, tags: [], place: "" });
+  assert.deepEqual(none, cur);
+  const got = applyComposed(cur, { body: "27インチのモニターを探しています。", budget: 15000, tags: ["家電", "モニター"], place: "本郷" });
+  assert.deepEqual(got, { body: "27インチのモニターを探しています。", budget: "15000", tags: "#モニター #家電", place: "本郷" });
+  const capped = applyComposed({ ...cur, tags: "#a #b #c #d" }, { body: "x", budget: 0, tags: ["e", "f"], place: "" });
+  assert.equal(capped.tags, "#a #b #c #d #e");
 });

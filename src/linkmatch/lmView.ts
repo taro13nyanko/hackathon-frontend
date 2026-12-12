@@ -1,6 +1,6 @@
 // LinkMatch の表示の決まり（画面を使わない部分）。tests/linkmatch.test.ts で確かめる。
 // node:test が型だけ取り除いて読めるよう、ここでは値を import しない。
-import type { AgentSettings, ConnectionState, FeedPost, Pitch } from "./lmApi";
+import type { AgentSettings, ComposedWant, ConnectionState, FeedPost, Pitch } from "./lmApi";
 
 export type Service = "garden" | "linkmatch";
 export const SERVICE_KEY = "service";
@@ -35,6 +35,26 @@ export function parseBudget(input: string): number {
   const man = /^(\d+(?:\.\d+)?)万$/.exec(s);
   const n = man ? Math.round(Number(man[1]) * 10000) : /^\d+$/.test(s) ? Number(s) : 0;
   return Number.isFinite(n) && n > 0 && n <= 9_999_999 ? n : 0;
+}
+
+// 「AI で整える」に渡せる長さか。長すぎるときは黙って切らず、ボタンを止める（max は COMPOSE_TEXT_MAX）
+export function canPolish(body: string, max: number): boolean {
+  const n = Array.from(body.trim()).length;
+  return n > 0 && n <= max;
+}
+
+export type ComposeFields = { body: string; budget: string; tags: string; place: string };
+
+// AI の結果を入力欄へ反映する。AI が値を返した欄だけ上書きし、自分で入れた予算・タグ・場所は消さない（タグは足し合わせる）
+export function applyComposed(cur: ComposeFields, r: ComposedWant, maxTags = 5): ComposeFields {
+  const aiTags = (r.tags ?? []).map((t) => t.replace(/^[#＃]+/, "").trim()).filter(Boolean);
+  const merged = parseTags([...parseTags(cur.tags, maxTags), ...aiTags].map((t) => `#${t}`).join(" "), maxTags);
+  return {
+    body: r.body ? r.body : cur.body,
+    budget: r.budget > 0 ? String(r.budget) : cur.budget,
+    tags: aiTags.length ? merged.map((t) => `#${t}`).join(" ") : cur.tags,
+    place: r.place ? r.place : cur.place,
+  };
 }
 
 export type PitchSort = "recommended" | "price" | "new";
